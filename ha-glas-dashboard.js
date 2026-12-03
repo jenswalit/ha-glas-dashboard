@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.6.2';
+const VERSION = '1.7.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -339,6 +339,27 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .room .lbtn ha-icon { --mdc-icon-size: 18px; }
 
 .cardhost { padding: 8px; overflow:hidden; }
+.sheet-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(20,12,6,.38); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .2s; }
+@keyframes fade { from { opacity: 0; } }
+.sheet { width: 640px; max-width: 100%; max-height: 92vh; overflow-y: auto; padding: 16px 18px 18px; border-radius: var(--r); background: rgba(250,244,236,.97); box-shadow: 0 24px 60px -20px rgba(0,0,0,.5), inset 0 1px 0 var(--edge); display: flex; flex-direction: column; gap: 12px; }
+.page.dark .sheet { background: rgba(44,32,25,.97); }
+.sh-head { display: flex; align-items: center; gap: 12px; }
+.sh-head .ico { background: var(--teal); color: #fff; }
+.sh-title { flex: 1; min-width: 0; }
+.sh-name { font-size: 19px; font-weight: 700; }
+.sh-sub { font-size: 13px; color: var(--fg2); }
+.sh-head .roundbtn { background: var(--well); }
+.sh-runs { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--fg2); }
+.sh-run { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--r-s); background: var(--well); flex-wrap: wrap; }
+.sh-run b { color: var(--fg); min-width: 92px; }
+.sh-ct { font-size: 13px; font-weight: 700; color: var(--fg2); margin-bottom: -4px; }
+.bars { display: flex; align-items: flex-end; gap: 6px; height: 130px; padding: 4px 0 0; }
+.bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; min-width: 0; }
+.bar i { width: 100%; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--teal) 55%, transparent); background: rgba(42,161,152,.55); }
+.bar.today i { background: var(--teal); }
+.bar span { font-size: 10px; color: var(--fg2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar b { font-size: 11px; font-weight: 600; color: var(--fg2); }
+.bar.today b { color: var(--fg); }
 .foot { text-align:center; color: var(--fg3); font-size: 12px; margin-top: 30px; }
 .pagein > * { animation: rise .7s cubic-bezier(.16,1,.3,1) backwards; }
 .pagein > *:nth-child(2) { animation-delay: .05s; } .pagein > *:nth-child(3) { animation-delay: .1s; } .pagein > *:nth-child(4) { animation-delay: .15s; } .pagein > *:nth-child(n+5) { animation-delay: .2s; }
@@ -849,6 +870,10 @@ class ApplianceTile extends GenericTile {
     this.extra = [item.power, item.done, item.energy].filter(Boolean);
     this.timer = setInterval(() => { if (this.el.isConnected) { this.last = undefined; this.update(); } }, 30000);
   }
+  tap() {
+    if (this.item.energy || this.item.power) this.card.applianceSheet(this.item);
+    else this.card.moreInfo(this.id);
+  }
   update() {
     const st = [this.s(), ...this.extra.map((e) => this.hass.states[e])];
     if (this.lastSt && st.every((x, i) => x === this.lastSt[i]) && this.last !== undefined) return;
@@ -878,7 +903,7 @@ class ApplianceTile extends GenericTile {
       txt = at && Date.now() - at.getTime() < 7 * 86400000 ? `Aus seit ${this.card.when(at)}` : 'Aus';
     } else txt = STATE_DE[s.state] || s.state;
     this.st.textContent = txt;
-    this.val.textContent = run && pw !== null && pw > 1 ? fmtPower(pw) : num(e) !== null && num(e) > 0 ? `${fmtNum(num(e), 2)} kWh heute` : '';
+    this.val.textContent = run && pw !== null && pw > 1 ? fmtPower(pw) : num(e) !== null && num(e) >= 0.01 ? `${fmtNum(num(e), 2)} kWh heute` : '';
     this.el.classList.toggle('on', !!run);
     this.el.classList.toggle('done', !run && !!fresh);
     this.el.style.setProperty('--tint', run ? 'var(--teal)' : 'var(--green)');
@@ -1274,6 +1299,7 @@ class GlasDashboardCard extends HTMLElement {
   }
 
   renderPage(animate) {
+    this.closeSheet();
     if (this.pageEl && this.pageEl.classList.contains('scroller')) this.pageEl.scrollTop = 0;
     this.tiles = [];
     this.body.innerHTML = '';
@@ -1407,6 +1433,120 @@ class GlasDashboardCard extends HTMLElement {
     }
     sec.appendChild(grid);
     this.body.appendChild(sec);
+  }
+
+  // --- Verbrauchsfenster für Haushaltsgeräte ------------------------------------
+  closeSheet() {
+    if (this.sheet) { this.sheet.el.remove(); this.sheet = null; }
+    if (this._escKey) { window.removeEventListener('keydown', this._escKey); this._escKey = null; }
+  }
+
+  applianceSheet(it) {
+    this.closeSheet();
+    const real = this._real || this._hass;
+    const bg = mk('div', 'sheet-bg');
+    const box = mk('div', 'sheet');
+    bg.appendChild(box);
+    bg.addEventListener('click', (e) => { if (e.target === bg) this.closeSheet(); });
+    this._escKey = (e) => { if (e.key === 'Escape') this.closeSheet(); };
+    window.addEventListener('keydown', this._escKey);
+    const head = mk('div', 'sh-head');
+    const ic = mk('div', 'ico'); const i = mk('ha-icon'); i.setAttribute('icon', it.icon || 'mdi:power-plug-outline'); ic.appendChild(i);
+    const close = mk('button', 'roundbtn'); const ci = mk('ha-icon'); ci.setAttribute('icon', 'mdi:close'); close.appendChild(ci);
+    close.addEventListener('click', () => this.closeSheet());
+    const ttl = mk('div', 'sh-title'); const tn = mk('div', 'sh-name', it.name || nameOf(this.st(it.entity), it.entity)); const tsub = mk('div', 'sh-sub');
+    ttl.append(tn, tsub);
+    head.append(ic, ttl, close);
+    const grid = mk('div', 'estats');
+    const stat = (label, icon) => {
+      const x = mk('div', 'estat'); const k = mk('div', 'k'); const kk = mk('ha-icon'); kk.setAttribute('icon', icon); k.append(kk, label);
+      const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(k, v, sub); grid.appendChild(x); return { v, s: sub };
+    };
+    const sNow = stat('Jetzt', 'mdi:flash-outline');
+    const sDay = stat('Heute', 'mdi:calendar-today');
+    const sWeek = stat('7 Tage', 'mdi:calendar-week');
+    const sMonth = stat('30 Tage', 'mdi:calendar-month');
+    const runs = mk('div', 'sh-runs', 'Läufe werden geladen …');
+    const chartT = mk('div', 'sh-ct', 'Verbrauch pro Tag');
+    const chart = mk('div', 'bars');
+    const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
+    more.addEventListener('click', () => { const id = it.energy || it.power; this.closeSheet(); this.moreInfo(id); });
+    box.append(head, grid, runs, chartT, chart, more);
+    this.pageEl.appendChild(bg);
+    const kwh = (v, d = 2) => (v === null || v === undefined ? '–' : `${fmtNum(v, d)} kWh`);
+    const live = () => {
+      const s = this.st(it.entity);
+      const run = s && ['on', 'running', 'run'].includes(String(s.state).toLowerCase());
+      tsub.textContent = !s ? '' : run ? `Läuft seit ${this.since(s)}` : s.state === 'off' ? `Aus seit ${this.when(this.changedAt(it.entity) || new Date(s.last_changed))}` : (STATE_DE[s.state] || s.state);
+      const pw = it.power ? powerW(this.st(it.power)) : null;
+      sNow.v.textContent = pw === null ? '–' : fmtPower(pw);
+      sNow.s.textContent = run ? 'läuft' : 'Standby';
+      const today = it.energy ? num(this.st(it.energy)) : null;
+      sDay.v.textContent = kwh(today);
+      this._sheetToday = today;
+    };
+    this.sheet = { el: bg, update: live };
+    live();
+    if (!it.energy || !real.callWS) { sWeek.v.textContent = '–'; sMonth.v.textContent = '–'; runs.textContent = ''; return; }
+    const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+    const now = new Date(); const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+    real.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(midnight.getTime() - 30 * 86400000).toISOString(), period: 'day', types: ['change'], statistic_ids: [it.energy], units: { energy: 'kWh' } })
+      .then((r) => {
+        if (!this.sheet || this.sheet.el !== bg) return;
+        const byDay = {};
+        for (const x of (r && r[it.energy]) || []) { const d = new Date(x.start); if (d < midnight) byDay[dayKey(d)] = (byDay[dayKey(d)] || 0) + (x.change || 0); }
+        const today = this._sheetToday ?? 0;
+        byDay[dayKey(midnight)] = today;
+        const sumDays = (n) => { let t = 0; for (let i = 0; i < n; i++) t += byDay[dayKey(new Date(midnight.getTime() - i * 86400000))] || 0; return t; };
+        sWeek.v.textContent = kwh(sumDays(7), 1); sWeek.s.textContent = `Ø ${fmtNum(sumDays(7) / 7, 2)} kWh/Tag`;
+        sMonth.v.textContent = kwh(sumDays(30), 1); sMonth.s.textContent = `Ø ${fmtNum(sumDays(30) / 30, 2)} kWh/Tag`;
+        const days = Array.from({ length: 14 }, (_, i) => new Date(midnight.getTime() - (13 - i) * 86400000));
+        const vals = days.map((d) => byDay[dayKey(d)] || 0);
+        const max = Math.max(0.1, ...vals);
+        chart.innerHTML = '';
+        days.forEach((d, i) => {
+          const b = mk('div', `bar${i === 13 ? ' today' : ''}`);
+          const v = vals[i];
+          b.append(mk('span', null, v >= 0.05 ? fmtNum(v, 1) : ''), (() => { const x = mk('i'); x.style.height = `${Math.max(v > 0 ? 3 : 1, (v / max) * 100)}%`; return x; })(), mk('b', null, i === 13 ? 'heute' : d.toLocaleDateString(LOCALE, { weekday: 'short' }).slice(0, 2)));
+          b.title = `${d.toLocaleDateString(LOCALE)}: ${fmtNum(v, 2)} kWh`;
+          chart.appendChild(b);
+        });
+      }).catch(() => { chart.textContent = 'Statistik nicht verfügbar'; });
+    // Läufe aus dem Verlauf des Laufstatus, Verbrauch je Lauf aus der 5-Minuten-Statistik
+    const from = new Date(now.getTime() - 10 * 86400000);
+    Promise.all([
+      real.callWS({ type: 'history/history_during_period', start_time: from.toISOString(), end_time: now.toISOString(), entity_ids: [it.entity], minimal_response: true, no_attributes: true, significant_changes_only: false }),
+      real.callWS({ type: 'recorder/statistics_during_period', start_time: from.toISOString(), period: '5minute', types: ['change'], statistic_ids: [it.energy], units: { energy: 'kWh' } }),
+    ]).then(([h, st5]) => {
+      if (!this.sheet || this.sheet.el !== bg) return;
+      const arr = (h && h[it.entity]) || [];
+      const list = []; let start = null;
+      for (const x of arr) {
+        if (BAD.has(x.s)) continue;
+        const t = new Date((x.lc ?? x.lu) * 1000);
+        if (x.s === 'on' && !start) start = t;
+        else if (x.s !== 'on' && start) { list.push([start, t]); start = null; }
+      }
+      if (start) list.push([start, null]);
+      const five = ((st5 && st5[it.energy]) || []).map((x) => [x.start, x.change || 0]);
+      const energyOf = (a, b) => five.filter(([t]) => t >= a.getTime() - 300000 && t < (b ? b.getTime() : Date.now())).reduce((acc, [, c]) => acc + c, 0);
+      const done = list.filter(([, b]) => b);
+      if (!list.length) { runs.textContent = 'Keine Läufe in den letzten 10 Tagen.'; return; }
+      const [a, b] = list[list.length - 1];
+      const dur = Math.round(((b || new Date()) - a) / 60000);
+      const durT = dur >= 60 ? `${Math.floor(dur / 60)} h ${dur % 60} min` : `${dur} min`;
+      runs.innerHTML = '';
+      const l1 = mk('div', 'sh-run');
+      l1.append(mk('b', null, b ? 'Letzter Lauf' : 'Aktueller Lauf'), mk('span', null, `${this.when(a)}${b ? ` – ${b.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}` : ''} · ${durT} · ${fmtNum(energyOf(a, b), 2)} kWh`));
+      runs.appendChild(l1);
+      if (done.length) {
+        const tot = done.reduce((acc, [x, y]) => acc + energyOf(x, y), 0);
+        const avgMin = Math.round(done.reduce((acc, [x, y]) => acc + (y - x), 0) / done.length / 60000);
+        const l2 = mk('div', 'sh-run');
+        l2.append(mk('b', null, '10 Tage'), mk('span', null, `${done.length} ${done.length === 1 ? 'Lauf' : 'Läufe'} · Ø ${fmtNum(tot / done.length, 2)} kWh · Ø ${avgMin >= 60 ? `${Math.floor(avgMin / 60)} h ${avgMin % 60} min` : `${avgMin} min`}`));
+        runs.appendChild(l2);
+      }
+    }).catch(() => { runs.textContent = ''; });
   }
 
   // Kompakte Ansicht: der obere Teil der Übersicht füllt genau die Bildschirmhöhe,
@@ -1818,6 +1958,7 @@ class GlasDashboardCard extends HTMLElement {
 
   updateAll(force) {
     if (!this._hass || !this.built) return;
+    if (this.sheet && this.sheet.update) { try { this.sheet.update(); } catch (e) { /* egal */ } }
     if (this._dark !== this.theme()) this.applyTheme();
     for (const t of this.tiles) {
       if (force && t instanceof Tile) { t.last = undefined; t.lastSt = undefined; }

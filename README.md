@@ -137,6 +137,8 @@ Mit `show_days: 1` zeigt die Müll-Kachel nur Tonnen, die heute oder morgen abge
 
 Ohne `done` zeigt die Kachel nur „Läuft seit …“ oder „Aus seit gestern 18:20“. Mit `done` steht zusätzlich „Fertig seit …“ bis `done_hours` (Standard 12) Stunden nach Programmende, danach „Aus · fertig gestern 18:20“. Die Zeiten kommen aus dem Verlauf von Home Assistant und stimmen deshalb auch nach einem Neustart.
 
+Sind `power` oder `energy` gesetzt, öffnet ein Tippen auf die Kachel ein Verbrauchsfenster: Leistung jetzt, kWh heute, 7 und 30 Tage, letzter Lauf mit Dauer und kWh, Läufe der letzten 10 Tage mit Durchschnitt und ein Balkendiagramm der letzten 14 Tage. Die Werte kommen aus der Langzeitstatistik von HA, `energy` braucht deshalb eine `state_class`. Lange drücken öffnet das HA-Detailfenster.
+
 Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
 
 ## Demo-Modus
