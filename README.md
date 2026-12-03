@@ -1,0 +1,119 @@
+# Glas Dashboard für Home Assistant
+
+Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Licht, runde Glas-Knöpfe, **hell und dunkel**, deutsche Oberfläche. Eine einzige JavaScript-Datei ohne fremde Pakete.
+
+*A complete Home Assistant dashboard in a frosted-glass style, light and dark, German UI, as a single card without dependencies.*
+
+## Was drin ist
+
+- **Übersicht**
+  - Begrüßung mit Datum, Uhrzeit und Wetter. Personen mit Punkt, wenn sie zu Hause sind.
+  - Kapseln „Gerade los“: Lichter an (mit „alle aus“), laufende Medien, offene Türen, Fenster und Tore, heizende Heizungen, Rauch-, CO- und Wasseralarm. Dazu eigene Hinweise, z. B. Post, Müll morgen oder Waschmaschine.
+  - Wetter mit Stunden- und 6-Tage-Vorhersage.
+  - Energie jetzt (PV, Haus, Netz, Akku), alle Heizungen auf einen Blick, „Alle Rollos auf/zu“.
+  - Räume nach Etage, mit Temperatur, Lichtstatus und Lichtknopf.
+- **Seiten** nach Etagen oder Themen, mit gleitender Auswahl-Pille und roter Zahl bei Alarmen.
+- **Kacheln für alle gängigen Entitätsarten:**
+  - Licht mit Helligkeitsregler und Leuchtfarbe
+  - Schalter, Eingabe-Schalter, Lüfter, Sirene, Schloss
+  - Abdeckung (auf, stopp, zu), Klima (−/+ mit Ist- und Sollwert), Mediaplayer (Cover, Steuerung, Lautstärke)
+  - Sensor, Binärsensor (deutsche Zustände je Geräteklasse), Skript, Szene, Taste, Auswahl, Kamera, Alarmanlage
+  - Haushaltsgerät („läuft seit …“, „fertig seit …“, Leistung)
+  - Rollo über drei Skripte (auf, halb, zu)
+  - beliebige andere Lovelace-Karte im Glasrahmen
+- **Lange drücken** oder Rechtsklick öffnet bei jeder Kachel das Detailfenster von Home Assistant.
+- Knöpfe für **hell, dunkel oder wie Home Assistant** und für drei Hintergründe (warm, Stein, Nacht). Die Wahl wird pro Gerät gespeichert.
+- Berücksichtigt „Bewegung reduzieren“ und „Transparenz reduzieren“. `blur: false` schaltet die Unschärfe für schwache Tablets ab.
+
+## Installation
+
+### Mit HACS
+
+1. HACS → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/jenswalit/ha-glas-dashboard`, Typ **Dashboard**.
+2. „Glas Dashboard“ suchen → **Herunterladen**. HACS trägt die Ressource ein.
+3. Neues Dashboard anlegen (Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf) → ⋮ → Bearbeiten → ⋮ → **Raw-Konfigurationseditor** → Inhalt von [`beispiel.yaml`](beispiel.yaml) einfügen und die Entitäten anpassen.
+
+### Von Hand
+
+1. `ha-glas-dashboard.js` nach `/config/www/` kopieren.
+2. Einstellungen → Dashboards → ⋮ → Ressourcen → `/local/ha-glas-dashboard.js?v=1`, Typ **JavaScript-Modul**. Bei jedem Update die Zahl hinter `?v=` erhöhen.
+3. Dashboard anlegen wie oben.
+
+## Konfiguration
+
+Die Karte steht allein in einer **Panel-Ansicht**:
+
+```yaml
+views:
+  - title: Glas
+    path: glas
+    type: panel
+    cards:
+      - type: custom:glas-dashboard-card
+        name: Alex                # Begrüßung, sonst der Vorname des HA-Benutzers
+        blur: true                # false = feste Flächen ohne Unschärfe
+        people: [person.alex]
+        overview: { … }
+        pages: [ … ]
+```
+
+### `overview`
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `weather` | Wetter-Entität, z. B. `weather.forecast_home` |
+| `energy` | `pv`, `pv_today`, `home`, `grid` (positiv = Bezug), `grid_import_today`, `grid_export_today`, `battery_soc`, `battery_power` (positiv = laden), `page` (Seite für „Mehr“) |
+| `climate` | Liste von Klima-Entitäten (oder `{entity, name}`) |
+| `rollos` | `{up: script…, down: script…}` für „Alle Rollos“ (zweimal tippen) |
+| `notices` | eigene Kapseln, siehe unten |
+
+Eine Kapsel unter `notices` erscheint, wenn ihre Bedingung zutrifft. Mögliche Bedingungen:
+- `state`: ein Wert oder eine Liste von Werten
+- `not_state`
+- `above`: Zahl
+- `contains`: Text im Zustand
+
+Weitere Felder: `text`, `text2` (`since` für „seit …“, `state` für den Zustand oder ein eigener Text), `icon`, `tone` (`amber`, `teal`, `green`, `blue`, `red`, `violet`), `alarm: true` (pulsiert und steht vorne), `reset` (Entität, die der Haken-Knopf ausschaltet).
+
+```yaml
+notices:
+  - { entity: input_boolean.post, state: "on", text: Post ist da, text2: since, icon: "mdi:mailbox-up-outline", tone: blue, reset: input_boolean.post }
+  - { entity: sensor.muell_rest, contains: morgen, text: Morgen Restmüll raus, icon: "mdi:trash-can-outline", tone: green }
+```
+
+### `pages`
+
+Jede Seite hat `id`, `name`, `icon` und `sections`. `rooms: false` blendet ihre Abschnitte in der Raumübersicht aus.
+
+Jeder Abschnitt hat `id`, `title`, `icon` und `items`. Optional sind diese Schlüssel:
+- `temp`: Temperatur für die Raumübersicht, sonst die erste Klima-Entität
+- `main`: Licht, das der Raumknopf einschaltet, sonst das erste Licht
+- `room: false`: nicht als Raum in der Übersicht zeigen
+
+Ein Eintrag in `items` ist eine Entitäts-ID oder ein Objekt mit diesen Schlüsseln:
+
+| Schlüssel | Bedeutung |
+| --- | --- |
+| `entity` | Entität, die Kachelart ergibt sich aus der Domäne |
+| `name`, `icon` | eigener Name und eigenes Symbol |
+| `size` | `1`, `2` oder `full` (Breite in Spalten) |
+| `ambient: true` | Dauerlicht (z. B. Uhr, Deko). Zählt nicht als „Licht an“ und wird von „alle aus“ und vom Raumknopf nicht geschaltet |
+| `device_class` | Geräteklasse überschreiben, z. B. `smoke` für einen Melder ohne Klasse |
+| `unit` | Einheit für Sensoren ohne Einheit |
+| `alert_above` | Sensor-Kachel wird rot über diesem Wert |
+| `no_alert: true` | offene Tür oder offenes Tor nicht als Alarm werten |
+
+Sonderformen:
+
+```yaml
+- { type: rollo, name: Rollo, up: script.rollo_auf, half: script.rollo_halb, down: script.rollo_zu }
+- { type: appliance, entity: input_boolean.spuelmaschine_laeuft, name: Spülmaschine, icon: "mdi:dishwasher",
+    done: input_boolean.spuelmaschine_fertig, power: sensor.steckdose_leistung, energy: sensor.steckdose_energie_heute }
+- { type: card, card: { type: entities, entities: [sun.sun] } }
+```
+
+Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
+
+## Lizenz
+
+MIT. Angeregt vom Look von [Flatwhite](https://github.com/flatwhiteflow/flatwhite-ha), aber eigener Code.

@@ -1,0 +1,77 @@
+# Beispiel für ein Glas Dashboard. Entitäten durch die eigenen ersetzen.
+views:
+  - title: Glas
+    path: glas
+    type: panel
+    cards:
+      - type: custom:glas-dashboard-card
+        people: [person.alex, person.sam]
+        overview:
+          weather: weather.forecast_home
+          energy:
+            page: energie
+            pv: sensor.pv_leistung
+            pv_today: sensor.pv_heute
+            home: sensor.hausverbrauch
+            grid: sensor.netzleistung
+            grid_import_today: sensor.netzbezug_heute
+            grid_export_today: sensor.einspeisung_heute
+            battery_soc: sensor.akku_ladestand
+            battery_power: sensor.akku_leistung
+          climate:
+            - { entity: climate.wohnzimmer, name: Wohnzimmer }
+            - { entity: climate.bad, name: Bad }
+          rollos: { up: script.alle_rollos_auf, down: script.alle_rollos_zu }
+          notices:
+            - { entity: input_boolean.post, state: "on", text: Post ist da, text2: since, icon: "mdi:mailbox-up-outline", tone: blue, reset: input_boolean.post }
+            - { entity: input_boolean.waschmaschine_laeuft, state: "on", text: Waschmaschine läuft, icon: "mdi:washing-machine", tone: teal }
+            - { entity: alarm_control_panel.alarm, not_state: disarmed, text: Alarmanlage scharf, text2: state, icon: "mdi:shield-lock", tone: red }
+        pages:
+          - id: eg
+            name: Erdgeschoss
+            icon: "mdi:home-floor-0"
+            sections:
+              - id: wohnzimmer
+                title: Wohnzimmer
+                icon: "mdi:sofa-outline"
+                items:
+                  - { entity: light.wohnzimmer, name: Licht }
+                  - { entity: light.wanduhr, name: Wanduhr, ambient: true }
+                  - { type: rollo, name: Rollo, up: script.rollo_wohnzimmer_auf, half: script.rollo_wohnzimmer_halb, down: script.rollo_wohnzimmer_zu }
+                  - { entity: climate.wohnzimmer, name: Heizung }
+                  - { entity: media_player.fernseher, name: Fernseher }
+              - id: kueche
+                title: Küche
+                icon: "mdi:stove"
+                items:
+                  - { entity: light.kueche, name: Licht }
+                  - { type: appliance, entity: input_boolean.spuelmaschine_laeuft, name: Spülmaschine, icon: "mdi:dishwasher", done: input_boolean.spuelmaschine_fertig, power: sensor.spuelmaschine_leistung }
+          - id: energie
+            name: Energie
+            icon: "mdi:lightning-bolt-outline"
+            rooms: false
+            sections:
+              - id: e-jetzt
+                title: Jetzt
+                icon: "mdi:flash-outline"
+                items:
+                  - { entity: sensor.pv_leistung, name: PV }
+                  - { entity: sensor.hausverbrauch, name: Haus }
+                  - { entity: sensor.akku_ladestand, name: Akku }
+          - id: sicherheit
+            name: Sicherheit
+            icon: "mdi:shield-home-outline"
+            rooms: false
+            sections:
+              - id: s-tueren
+                title: Türen & Fenster
+                icon: "mdi:door"
+                items:
+                  - { entity: binary_sensor.haustuer, name: Haustür }
+                  - { entity: binary_sensor.fenster_bad, name: Fenster Bad }
+                  - { entity: camera.haustuer, name: Haustür live }
+              - id: s-rauch
+                title: Rauchmelder
+                icon: "mdi:smoke-detector-variant"
+                items:
+                  - { entity: binary_sensor.rauchmelder_flur, name: Flur }
