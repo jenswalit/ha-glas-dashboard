@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -193,6 +193,14 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .tile.alert .ico { background: var(--red); color:#fff; box-shadow: 0 0 22px -2px rgba(229,72,77,.55); }
 .tile.alert .state { color: var(--red); font-weight: 700; }
 .tile.flash .ico { animation: pop .6s; }
+.tile.waste { --tint: var(--amber); }
+.wrows { display:flex; flex-direction:column; gap: 5px; margin-top: 2px; }
+.wrow { display:flex; align-items:center; gap: 9px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wrow i { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.wrow .wn { flex: 1; min-width: 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wrow .wd { color: var(--fg2); font-weight: 600; }
+.wrow.soon .wd { color: var(--amber); font-weight: 800; }
+.tile.waste .name { display:none; }
 .tile.appliance.done .ico { background: var(--green); color:#fff; }
 .tile.appliance.done .state { color: var(--green); font-weight: 650; }
 @keyframes pop { 0% { transform: scale(1);} 40% { transform: scale(1.18);} 100% { transform: scale(1);} }
@@ -619,10 +627,21 @@ class CoverTile extends GenericTile {
     this.bUp = b('mdi:arrow-up', 'open_cover', 'Öffnen'); this.bStop = b('mdi:stop', 'stop_cover', 'Stopp'); this.bDown = b('mdi:arrow-down', 'close_cover', 'Schließen');
     this.el.appendChild(btns);
   }
+  update() {
+    const st = [this.s(), this.item.status && this.hass.states[this.item.status]];
+    if (this.lastSt && st[0] === this.lastSt[0] && st[1] === this.lastSt[1] && this.last !== undefined) return;
+    this.lastSt = st; this.last = st[0];
+    this.render(st[0]);
+  }
   render(s) {
     super.render(s);
     const pos = s && s.attributes.current_position;
     this.val.textContent = pos != null ? `${pos} %` : '';
+    const sf = (s && s.attributes.supported_features) || 0;
+    this.bStop.style.display = sf & 4 ? '' : 'none';
+    const stat = this.item.status && this.hass.states[this.item.status];
+    if (stat && ok(stat)) this.st.textContent = ok(s) ? `${STATE_DE[s.state] || s.state} · ${stat.state}` : stat.state;
+    this.el.querySelectorAll('.btns button').forEach((b) => { b.disabled = !ok(s); b.style.opacity = ok(s) ? '' : '.4'; });
     const open = s && ['open', 'opening'].includes(s.state);
     const dc = s && s.attributes.device_class;
     this.el.classList.toggle('on', false);
@@ -798,6 +817,68 @@ class ApplianceTile extends GenericTile {
   }
 }
 
+// Tage bis zur nächsten Abholung: Datums-Attribute (Waste Collection Schedule), daysTo oder Text
+function wasteDays(s) {
+  if (!s) return null;
+  const a = s.attributes || {};
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const dates = Object.keys(a).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+    .map((k) => { const [y, m, d] = k.split('-').map(Number); return Math.round((new Date(y, m - 1, d) - today) / 86400000); })
+    .filter((d) => d >= 0);
+  if (dates.length) return Math.min(...dates);
+  if (a.daysTo !== undefined && !isNaN(Number(a.daysTo))) return Number(a.daysTo);
+  const t = String(s.state).toLowerCase();
+  if (t.includes('heute')) return 0;
+  if (t.includes('morgen')) return 1;
+  const m = t.match(/in (\d+) tag/);
+  return m ? Number(m[1]) : null;
+}
+const wasteText = (d) => (d === null ? '–' : d === 0 ? 'heute' : d === 1 ? 'morgen' : `in ${d} Tagen`);
+const wasteColor = (name) => {
+  const n = name.toLowerCase();
+  if (n.includes('bio')) return '#8a5a2b';
+  if (n.includes('papier') || n.includes('blau')) return '#2f6fd6';
+  if (n.includes('gelb') || n.includes('wertstoff')) return '#e8b500';
+  return '#6b6f76';
+};
+
+class WasteTile extends Tile {
+  constructor(card, item) {
+    super(card, item);
+    this.list = (item.entities || []).map((x) => (typeof x === 'string' ? { entity: x } : x));
+    this.id = this.list.length ? this.list[0].entity : undefined;
+    this.el.classList.add('waste', 'w2');
+    const top = mk('div', 'top');
+    this.ico = mk('div', 'ico');
+    const i = mk('ha-icon'); i.setAttribute('icon', item.icon || 'mdi:trash-can-outline'); this.ico.appendChild(i);
+    this.val = mk('div', 'val');
+    top.append(this.ico, this.val);
+    this.rows = mk('div', 'wrows');
+    this.nm = mk('div', 'name', item.name || 'Müll');
+    this.el.append(top, this.rows, this.nm);
+    this.bindPress(this.el, () => this.card.moreInfo(this.id));
+  }
+  update() {
+    const st = this.list.map((x) => this.hass.states[x.entity]);
+    if (this.lastSt && st.every((x, i) => x === this.lastSt[i]) && this.day === new Date().getDate()) return;
+    this.lastSt = st; this.day = new Date().getDate();
+    const rows = this.list.map((x, i) => ({ ...x, s: st[i], d: wasteDays(st[i]) }))
+      .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+    this.rows.innerHTML = '';
+    for (const r of rows) {
+      const name = r.name || nameOf(r.s, r.entity);
+      const row = mk('div', `wrow${r.d !== null && r.d <= 1 ? ' soon' : ''}`);
+      const dot = mk('i'); dot.style.background = r.color || wasteColor(name);
+      row.append(dot, mk('span', 'wn', name), mk('span', 'wd', wasteText(r.d)));
+      row.addEventListener('click', (e) => { e.stopPropagation(); this.card.moreInfo(r.entity); });
+      this.rows.appendChild(row);
+    }
+    const soon = rows.filter((r) => r.d !== null && r.d <= 1);
+    this.el.classList.toggle('on', soon.length > 0);
+    this.val.textContent = soon.length ? (soon[0].d === 0 ? 'Heute raus!' : 'Heute Abend raus') : '';
+  }
+}
+
 class SelectTile extends GenericTile {
   constructor(card, item) {
     super(card, item);
@@ -846,6 +927,7 @@ const TILE_FOR = (item) => {
   if (it.type === 'rollo') return RolloTile;
   if (it.type === 'card') return CardHost;
   if (it.type === 'appliance') return ApplianceTile;
+  if (it.type === 'waste') return WasteTile;
   const d = domainOf(it.entity);
   return {
     light: LightTile, switch: ToggleTile, input_boolean: ToggleTile, fan: ToggleTile, siren: ToggleTile, lock: ToggleTile, humidifier: ToggleTile,
@@ -1163,6 +1245,7 @@ class GlasDashboardCard extends HTMLElement {
     this.nowRow = mk('div', 'now-row');
     this.body.appendChild(this.nowRow);
     this.nowSig = null;
+    if (c.glance && c.glance.length) this.body.appendChild(this.renderSection({ title: c.glance_title || 'Auf einen Blick', icon: 'mdi:eye-outline', items: c.glance }));
     const ov = mk('div', 'ov');
     const colL = mk('div', 'col'); const colR = mk('div', 'col');
     ov.append(colL, colR);
@@ -1452,6 +1535,20 @@ class GlasDashboardCard extends HTMLElement {
     // Klima, das heizt
     const heating = ids.filter((id) => domainOf(id) === 'climate' && H.states[id] && H.states[id].attributes.hvac_action === 'heating');
     if (heating.length) caps.push({ key: 'heat', tone: 'var(--heat)', icon: 'mdi:fire', t1: `${heating.length} ${heating.length === 1 ? 'Heizung heizt' : 'Heizungen heizen'}`, t2: heating.map((x) => this.shortName(x)).join(', '), tap: () => this.moreInfo(heating[0]) });
+    // Müll heute oder morgen
+    const wasteItems = [...all, ...((this.config.overview && this.config.overview.glance) || [])].filter((x) => x.type === 'waste');
+    const seen = new Set(); const due = [];
+    for (const w of wasteItems) for (const x of w.entities || []) {
+      const e = typeof x === 'string' ? { entity: x } : x;
+      if (seen.has(e.entity)) continue; seen.add(e.entity);
+      const d = wasteDays(H.states[e.entity]);
+      if (d !== null && d <= 1) due.push({ name: e.name || nameOf(H.states[e.entity], e.entity), d });
+    }
+    if (due.length) {
+      const d0 = Math.min(...due.map((x) => x.d));
+      const names = due.filter((x) => x.d === d0).map((x) => x.name).join(', ');
+      caps.push({ key: 'waste', tone: 'var(--green)', icon: 'mdi:trash-can-outline', t1: d0 === 0 ? `Heute Abholung: ${names}` : `Morgen Abholung: ${names}`, t2: d0 === 0 ? 'Tonnen sollten draußen stehen' : 'Heute Abend rausstellen' });
+    }
     // Eigene Hinweise aus der Konfiguration
     for (const n of (this.config.overview && this.config.overview.notices) || []) {
       const s = H.states[n.entity];

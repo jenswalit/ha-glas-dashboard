@@ -32,6 +32,7 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
   - Abdeckung (auf, stopp, zu), Klima (−/+ mit Ist- und Sollwert), Mediaplayer (Cover, Steuerung, Lautstärke)
   - Sensor, Binärsensor (deutsche Zustände je Geräteklasse), Skript, Szene, Taste, Auswahl, Kamera, Alarmanlage
   - Haushaltsgerät („läuft seit …“, „fertig seit …“, Leistung)
+  - Müll mit allen Tonnen und Tagen bis zur Abholung
   - Rollo über drei Skripte (auf, halb, zu)
   - beliebige andere Lovelace-Karte im Glasrahmen
 - **Lange drücken** oder Rechtsklick öffnet bei jeder Kachel das Detailfenster von Home Assistant.
@@ -78,6 +79,8 @@ views:
 | `energy` | `pv`, `pv_today`, `home`, `grid` (positiv = Bezug), `grid_import_today`, `grid_export_today`, `battery_soc`, `battery_power` (positiv = laden), `page` (Seite für „Mehr“) |
 | `climate` | Liste von Klima-Entitäten (oder `{entity, name}`) |
 | `rollos` | `{up: script…, down: script…}` für „Alle Rollos“ (zweimal tippen) |
+| `glance` | Kacheln, die immer oben in der Übersicht stehen („Auf einen Blick“), z. B. Haushaltsgeräte, Müll, Garage. Gleiche Einträge wie bei `items` |
+| `glance_title` | eigene Überschrift dafür |
 | `notices` | eigene Kapseln, siehe unten |
 
 Eine Kapsel unter `notices` erscheint, wenn ihre Bedingung zutrifft. Mögliche Bedingungen:
@@ -115,6 +118,7 @@ Ein Eintrag in `items` ist eine Entitäts-ID oder ein Objekt mit diesen Schlüss
 | `unit` | Einheit für Sensoren ohne Einheit |
 | `alert_above` | Sensor-Kachel wird rot über diesem Wert |
 | `no_alert: true` | offene Tür oder offenes Tor nicht als Alarm werten |
+| `status` | bei Abdeckungen: Text-Sensor, der zusätzlich angezeigt wird (z. B. „Auto weg, Tor zu“) |
 
 Sonderformen:
 
@@ -122,8 +126,11 @@ Sonderformen:
 - { type: rollo, name: Rollo, up: script.rollo_auf, half: script.rollo_halb, down: script.rollo_zu }
 - { type: appliance, entity: input_boolean.spuelmaschine_laeuft, name: Spülmaschine, icon: "mdi:dishwasher",
     done: input_boolean.spuelmaschine_fertig, power: sensor.steckdose_leistung, energy: sensor.steckdose_energie_heute }
+- { type: waste, name: Müll, entities: [ { entity: sensor.restmuell, name: Restmüll }, { entity: sensor.bio, name: Bio } ] }
 - { type: card, card: { type: entities, entities: [sun.sun] } }
 ```
+
+Bei `waste` errechnet die Karte die Tage bis zur Abholung aus den Datums-Attributen (Waste Collection Schedule), aus `daysTo` oder aus Texten wie „morgen“ oder „in 5 Tagen“. Ist eine Abholung heute oder morgen, erscheint zusätzlich eine Kapsel in der Übersicht.
 
 Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
 
