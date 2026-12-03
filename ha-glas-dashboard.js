@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -153,9 +153,12 @@ header { display:flex; align-items:flex-end; gap: 16px; flex-wrap: wrap; padding
 .roundbtn:active { transform: scale(.94); }
 
 /* Navigation */
-nav { position: sticky; top: 8px; z-index: 5; display:flex; gap: 4px; padding: 5px; border-radius: 999px; margin: 0 0 18px; overflow-x:auto; scrollbar-width:none; }
+nav { position: sticky; top: var(--nav-top, 8px); z-index: 5; display:flex; gap: 4px; padding: 5px; border-radius: 999px; margin: 0 0 18px; overflow-x:auto; scrollbar-width:none; }
 nav::-webkit-scrollbar { display:none; }
-nav.glass { position: sticky; position: -webkit-sticky; }
+nav.glass { position: sticky; position: -webkit-sticky; background: rgba(248,241,232,.9); }
+.page.dark nav.glass { background: rgba(42,31,24,.92); }
+.page.bd-nacht nav.glass { background: rgba(232,236,246,.9); }
+.page.dark.bd-nacht nav.glass { background: rgba(20,24,40,.92); }
 nav button { position:relative; z-index:1; flex: 0 0 auto; display:flex; align-items:center; gap:7px; padding: 9px 16px; border-radius: 999px; font-size: 14.5px; font-weight: 600; color: var(--fg2); white-space:nowrap; transition: color .25s; }
 nav button ha-icon { --mdc-icon-size: 18px; }
 nav button.sel { color: var(--fg); }
@@ -380,9 +383,6 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
   /* leicht für schwache Tablets: keine Unschärfe, kein wanderndes Licht */
   .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glass-strong); }
   .glass::before, .sun { display: none; }
-  nav.glass { background: rgba(246,238,228,.95); }
-  .page.dark nav.glass { background: rgba(40,29,22,.95); }
-  .page.dark.bd-nacht nav.glass { background: rgba(20,24,40,.95); }
   .tile, .cap, .pagein > * { animation: none !important; transition: none; }
   .ov { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
   .ov .col:last-child { order: 0; }
@@ -1428,10 +1428,15 @@ class GlasDashboardCard extends HTMLElement {
     if (!p) return;
     const on = window.matchMedia(COMPACT).matches && this.config.tablet_scroll !== false;
     p.classList.toggle('scroller', on);
+    const top = Math.max(0, p.getBoundingClientRect().top + (window.scrollY || 0));
     if (on) {
-      const top = Math.max(0, p.getBoundingClientRect().top + (window.scrollY || 0));
       p.style.height = `${window.innerHeight - top}px`;
-    } else p.style.height = '';
+      p.style.removeProperty('--nav-top');
+    } else {
+      p.style.height = '';
+      // Leiste klebt direkt unter der festen Kopfzeile von HA (im Kiosk-Modus ganz oben)
+      p.style.setProperty('--nav-top', `${top + 8}px`);
+    }
   }
 
   buildRoom(page, sec) {
