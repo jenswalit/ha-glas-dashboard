@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.5.3';
+const VERSION = '1.5.4';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -372,6 +372,10 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
   .estat .v { font-size: 19px; }
   .weather { padding: 14px 16px; gap: 10px; }
   .weather .big { font-size: 38px; }
+  /* leicht für schwache Tablets: keine Unschärfe, kein wanderndes Licht */
+  .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glass-strong); }
+  .glass::before, .sun { display: none; }
+  .tile, .cap, .pagein > * { animation: none !important; transition: none; }
   .ov { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
   .ov .col:last-child { order: 0; }
   .ov .c-climate, .ov .c-rollo { display: none; }
@@ -414,7 +418,10 @@ class Tile {
     el.addEventListener('pointerdown', (e) => {
       if (e.target.closest('.noprop')) return;
       long = false; sx = e.clientX; sy = e.clientY;
-      timer = setTimeout(() => { long = true; this.card.moreInfo(this.id); }, 520);
+      timer = setTimeout(() => {
+        if (Date.now() - (this.card._scrollAt || 0) < 700) return; // beim Scrollen kein Detailfenster
+        long = true; this.card.moreInfo(this.id);
+      }, 520);
     });
     const cancel = () => clearTimeout(timer);
     el.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy) > 12) cancel(); });
@@ -1082,6 +1089,9 @@ class GlasDashboardCard extends HTMLElement {
   getCardSize() { return 20; }
 
   connectedCallback() {
+    this._onScroll = this._onScroll || (() => { this._scrollAt = Date.now(); });
+    window.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
+    window.addEventListener('touchmove', this._onScroll, { capture: true, passive: true });
     this._onResize = this._onResize || (() => this.fitTop());
     window.addEventListener('resize', this._onResize);
     this.clock = setInterval(() => this.updateHeader(), 20000);
@@ -1089,6 +1099,8 @@ class GlasDashboardCard extends HTMLElement {
     this.wxTimer = setInterval(() => this.loadForecast(true), 30 * 60 * 1000);
   }
   disconnectedCallback() {
+    window.removeEventListener('scroll', this._onScroll, { capture: true });
+    window.removeEventListener('touchmove', this._onScroll, { capture: true });
     window.removeEventListener('resize', this._onResize); clearInterval(this.clock); clearInterval(this.camTimer); clearInterval(this.wxTimer); }
 
   // --- Helfer ----------------------------------------------------------------
