@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.5.1';
+const VERSION = '1.5.2';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -1130,6 +1130,9 @@ class GlasDashboardCard extends HTMLElement {
     const root = this.shadowRoot;
     root.innerHTML = '';
     const style = mk('style'); style.textContent = CSS;
+    // Kapseln, die auf dem Wandtablet (kompakte Ansicht) wegfallen sollen
+    const hide = ((this.config.overview && this.config.overview.compact_hide) || []).filter((k) => /^[a-z]+$/.test(k));
+    if (hide.length) style.textContent += `@media (max-height: 720px) and (min-width: 700px) { ${hide.map((k) => `.cap.k-${k}`).join(', ')} { display: none !important; } .quiet { display: none; } }`;
     this.pageEl = mk('div', 'page');
     this.pageEl.lang = 'de';
     this.pageEl.append(mk('div', 'sky'), mk('div', 'sun'));
@@ -1683,7 +1686,8 @@ class GlasDashboardCard extends HTMLElement {
     if (!caps.length) { this.nowRow.appendChild(mk('div', 'quiet', 'Alles ruhig. Keine Lichter an, alles zu.')); return; }
     caps.sort((a, b) => (b.alarm ? 1 : 0) - (a.alarm ? 1 : 0));
     for (const c of caps) {
-      const el = mk('div', `cap glass${c.alarm ? ' alarm' : ''}`);
+      const kind = c.alarm ? 'alarm' : c.key.startsWith('n-') ? 'notice' : c.key.startsWith('media_player.') ? 'media' : c.key;
+      const el = mk('div', `cap glass k-${kind}${c.alarm ? ' alarm' : ''}`);
       if (prev.has(c.key)) el.style.animation = c.alarm ? 'pulse 1.6s ease-in-out infinite' : 'none';
       if (c.tone) el.style.setProperty('--tone', c.tone);
       const ci = mk('div', 'ci');

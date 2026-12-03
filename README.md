@@ -82,6 +82,7 @@ views:
 | `glance` | Kacheln, die immer oben in der Übersicht stehen („Auf einen Blick“), z. B. Haushaltsgeräte, Müll, Garage. Gleiche Einträge wie bei `items` |
 | `glance_title` | eigene Überschrift dafür |
 | `notices` | eigene Kapseln, siehe unten |
+| `compact_hide` | Kapseln, die in der kompakten Tablet-Ansicht wegfallen: `lights`, `heat`, `media`, `open`, `waste`, `notice`, `alarm` |
 
 Auf flachen Bildschirmen bis 720 px Höhe (Wandtablet) wird die Übersicht kompakt: Heizungsliste, „Alle Rollos“ und die 6-Tage-Vorhersage entfallen dort, damit alles ohne Scrollen passt.
 
