@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.5.5';
+const VERSION = '1.6.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -42,6 +42,7 @@ const powerW = (s) => {
   return u === 'kw' ? v * 1000 : v;
 };
 const nameOf = (s, id) => (s && s.attributes.friendly_name) || id;
+const COMPACT = '(max-height: 720px) and (min-width: 700px)';
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const throttle = (fn, ms) => {
   let last = 0, t;
@@ -154,6 +155,7 @@ header { display:flex; align-items:flex-end; gap: 16px; flex-wrap: wrap; padding
 /* Navigation */
 nav { position: sticky; top: 8px; z-index: 5; display:flex; gap: 4px; padding: 5px; border-radius: 999px; margin: 0 0 18px; overflow-x:auto; scrollbar-width:none; }
 nav::-webkit-scrollbar { display:none; }
+nav.glass { position: sticky; position: -webkit-sticky; }
 nav button { position:relative; z-index:1; flex: 0 0 auto; display:flex; align-items:center; gap:7px; padding: 9px 16px; border-radius: 999px; font-size: 14.5px; font-weight: 600; color: var(--fg2); white-space:nowrap; transition: color .25s; }
 nav button ha-icon { --mdc-icon-size: 18px; }
 nav button.sel { color: var(--fg); }
@@ -293,6 +295,8 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .ov .col { display:flex; flex-direction:column; gap: var(--gap); min-width:0; }
 @media (max-width: 1000px) { .ov { grid-template-columns: 1fr; } .ov .col:last-child { order: -1; } }
 .ovtop { display: flex; flex-direction: column; }
+.page.scroller { min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.page.scroller .bg { position: fixed; }
 @media (max-height: 720px) and (min-width: 700px) { .ovtop { padding-bottom: 28px; } .ovtop > .ov { margin-bottom: 0; } }
 .panel { padding: 16px 18px; }
 .panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display:flex; align-items:center; gap: 8px; color: var(--fg2); }
@@ -376,6 +380,9 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
   /* leicht für schwache Tablets: keine Unschärfe, kein wanderndes Licht */
   .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--glass-strong); }
   .glass::before, .sun { display: none; }
+  nav.glass { background: rgba(246,238,228,.95); }
+  .page.dark nav.glass { background: rgba(40,29,22,.95); }
+  .page.dark.bd-nacht nav.glass { background: rgba(20,24,40,.95); }
   .tile, .cap, .pagein > * { animation: none !important; transition: none; }
   .ov { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
   .ov .col:last-child { order: 0; }
@@ -1093,7 +1100,7 @@ class GlasDashboardCard extends HTMLElement {
     this._onScroll = this._onScroll || (() => { this._scrollAt = Date.now(); });
     window.addEventListener('scroll', this._onScroll, { capture: true, passive: true });
     window.addEventListener('touchmove', this._onScroll, { capture: true, passive: true });
-    this._onResize = this._onResize || (() => this.fitTop());
+    this._onResize = this._onResize || (() => { this.setScroller(); this.fitTop(); });
     window.addEventListener('resize', this._onResize);
     this.clock = setInterval(() => this.updateHeader(), 20000);
     this.camTimer = setInterval(() => this.tiles.forEach((t) => t instanceof CameraTile && t.refresh()), 10000);
@@ -1219,6 +1226,7 @@ class GlasDashboardCard extends HTMLElement {
     });
 
     this.applyTheme();
+    requestAnimationFrame(() => { this.setScroller(); this.fitTop(); });
     if (!pages.some((p) => p.id === this.page)) this.page = 'home';
     this.renderPage(false);
     this.updateHeader();
@@ -1264,6 +1272,7 @@ class GlasDashboardCard extends HTMLElement {
   }
 
   renderPage(animate) {
+    if (this.pageEl && this.pageEl.classList.contains('scroller')) this.pageEl.scrollTop = 0;
     this.tiles = [];
     this.body.innerHTML = '';
     this.body.className = animate ? 'pagein' : '';
@@ -1403,9 +1412,26 @@ class GlasDashboardCard extends HTMLElement {
   fitTop() {
     const t = this.ovTop;
     if (!t || !t.isConnected) return;
-    if (!window.matchMedia('(max-height: 720px) and (min-width: 700px)').matches) { t.style.minHeight = ''; return; }
+    if (!window.matchMedia(COMPACT).matches) { t.style.minHeight = ''; return; }
     // direkt am Bildschirm messen (der Kiosk-Modus blendet die Kopfzeile aus, --header-height bleibt aber stehen)
-    t.style.minHeight = `${Math.max(0, window.innerHeight - t.getBoundingClientRect().top + 28)}px`;
+    const p = this.pageEl;
+    if (p.classList.contains('scroller')) {
+      const off = t.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop;
+      t.style.minHeight = `${Math.max(0, p.clientHeight - off + 28)}px`;
+    } else t.style.minHeight = `${Math.max(0, window.innerHeight - t.getBoundingClientRect().top + 28)}px`;
+  }
+
+  // Wandtablet: eigener Scrollbereich in Bildschirmhöhe statt Scrollen der ganzen Browserseite.
+  // Manche Android-WebViews im Kiosk-Betrieb scrollen die Seite selbst nicht zuverlässig.
+  setScroller() {
+    const p = this.pageEl;
+    if (!p) return;
+    const on = window.matchMedia(COMPACT).matches && this.config.tablet_scroll !== false;
+    p.classList.toggle('scroller', on);
+    if (on) {
+      const top = Math.max(0, p.getBoundingClientRect().top + (window.scrollY || 0));
+      p.style.height = `${window.innerHeight - top}px`;
+    } else p.style.height = '';
   }
 
   buildRoom(page, sec) {

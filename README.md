@@ -84,7 +84,7 @@ views:
 | `notices` | eigene Kapseln, siehe unten |
 | `compact_hide` | Kapseln, die in der kompakten Tablet-Ansicht wegfallen: `lights`, `heat`, `media`, `open`, `waste`, `notice`, `alarm` |
 
-Auf flachen Bildschirmen bis 720 px Höhe (Wandtablet) wird die Übersicht kompakt: Heizungsliste, „Alle Rollos“ und die 6-Tage-Vorhersage entfallen dort, damit alles ohne Scrollen passt.
+Auf flachen Bildschirmen bis 720 px Höhe (Wandtablet) hat die Karte einen eigenen Scrollbereich in Bildschirmhöhe, weil manche Android-WebViews im Kiosk-Betrieb die Seite selbst nicht scrollen (abschaltbar mit `tablet_scroll: false`). Die Übersicht wird dort kompakt: Heizungsliste, „Alle Rollos“ und die 6-Tage-Vorhersage entfallen dort, damit alles ohne Scrollen passt.
 
 Eine Kapsel unter `notices` erscheint, wenn ihre Bedingung zutrifft. Mögliche Bedingungen:
 - `state`: ein Wert oder eine Liste von Werten
