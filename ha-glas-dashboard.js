@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -640,7 +640,8 @@ class CoverTile extends GenericTile {
     const sf = (s && s.attributes.supported_features) || 0;
     this.bStop.style.display = sf & 4 ? '' : 'none';
     const stat = this.item.status && this.hass.states[this.item.status];
-    if (stat && ok(stat)) this.st.textContent = ok(s) ? `${STATE_DE[s.state] || s.state} · ${stat.state}` : stat.state;
+    if (!ok(s)) this.st.textContent = `Tor offline${stat && ok(stat) ? ` · ${stat.state}` : ''}`;
+    else if (stat && ok(stat)) this.st.textContent = `${STATE_DE[s.state] || s.state} · ${stat.state}`;
     this.el.querySelectorAll('.btns button').forEach((b) => { b.disabled = !ok(s); b.style.opacity = ok(s) ? '' : '.4'; });
     const open = s && ['open', 'opening'].includes(s.state);
     const dc = s && s.attributes.device_class;
@@ -804,14 +805,18 @@ class ApplianceTile extends GenericTile {
     const pw = p ? powerW(p) : null;
     let txt;
     if (!ok(s)) txt = STATE_DE[s ? s.state : 'unknown'];
+    const doneAt = done ? this.card.changedAt(it.done) : null;
+    const fresh = done && doneAt && Date.now() - doneAt.getTime() < (it.done_hours ?? 12) * 3600000;
+    if (!ok(s)) txt = STATE_DE[s ? s.state : 'unknown'];
     else if (run) txt = `Läuft seit ${this.card.since(s)}`;
-    else if (done) txt = `Fertig seit ${this.card.since(H.states[it.done])}`;
+    else if (fresh) txt = `Fertig seit ${this.card.since(H.states[it.done])}`;
+    else if (done && doneAt) txt = `Aus · fertig ${this.card.when(doneAt)}`;
     else if (s.state === 'off') txt = 'Aus';
     else txt = STATE_DE[s.state] || s.state;
     this.st.textContent = txt;
     this.val.textContent = run && pw !== null && pw > 1 ? fmtPower(pw) : num(e) !== null && num(e) > 0 ? `${fmtNum(num(e), 2)} kWh heute` : '';
     this.el.classList.toggle('on', !!run);
-    this.el.classList.toggle('done', !run && !!done);
+    this.el.classList.toggle('done', !run && !!fresh);
     this.el.style.setProperty('--tint', run ? 'var(--teal)' : 'var(--green)');
     this.el.style.setProperty('--glow', run ? 'rgba(42,161,152,.45)' : 'rgba(48,164,108,.45)');
   }
@@ -1567,9 +1572,49 @@ class GlasDashboardCard extends HTMLElement {
     return caps;
   }
 
+  // Echter Zeitpunkt der letzten Zustandsänderung aus dem Verlauf. Ein Neustart von HA
+  // setzt last_changed zurück, der Verlauf kennt den wirklichen Wechsel.
+  changedAt(id) {
+    const s = this.st(id);
+    if (!s) return null;
+    const key = `${id}|${s.state}|${s.last_changed}`;
+    this._chg = this._chg || {};
+    if (key in this._chg) return this._chg[key] || new Date(s.last_changed);
+    this._chg[key] = null;
+    const real = this._real || this._hass;
+    if (real && real.callWS && !(this.config.demo_states && this.config.demo_states[id])) {
+      real.callWS({ type: 'history/history_during_period', start_time: new Date(Date.now() - 21 * 86400000).toISOString(), end_time: new Date().toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false })
+        .then((r) => {
+          const arr = (r && r[id]) || [];
+          let t = null;
+          for (let i = arr.length - 1; i >= 0; i--) {
+            const x = arr[i];
+            if (BAD.has(x.s)) continue;
+            if (x.s !== s.state) break;
+            t = x.lc ?? x.lu;
+          }
+          this._chg[key] = t ? new Date(t * 1000) : new Date(s.last_changed);
+          this.updateAll(true);
+        })
+        .catch(() => { this._chg[key] = new Date(s.last_changed); });
+    }
+    return new Date(s.last_changed);
+  }
+
+  when(d) {
+    const t = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    const a = new Date(); a.setHours(0, 0, 0, 0);
+    const days = Math.floor((a - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+    if (days <= 0) return `heute ${t}`;
+    if (days === 1) return `gestern ${t}`;
+    if (days < 7) return `${d.toLocaleDateString(LOCALE, { weekday: 'short' })} ${t}`;
+    return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'numeric' });
+  }
+
   since(s) {
     if (!s) return '';
-    const m = Math.round((Date.now() - new Date(s.last_changed).getTime()) / 60000);
+    const at = this.changedAt(s.entity_id) || new Date(s.last_changed);
+    const m = Math.round((Date.now() - at.getTime()) / 60000);
     if (m < 1) return 'gerade eben';
     if (m < 60) return `${m} min`;
     const h = Math.floor(m / 60);

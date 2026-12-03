@@ -132,6 +132,8 @@ Sonderformen:
 
 Bei `waste` errechnet die Karte die Tage bis zur Abholung aus den Datums-Attributen (Waste Collection Schedule), aus `daysTo` oder aus Texten wie „morgen“ oder „in 5 Tagen“. Ist eine Abholung heute oder morgen, erscheint zusätzlich eine Kapsel in der Übersicht.
 
+Bei `appliance` steht „Fertig seit …“ bis `done_hours` (Standard 12) Stunden nach Programmende, danach „Aus · fertig gestern 18:20“. Die Zeiten kommen aus dem Verlauf von Home Assistant und stimmen deshalb auch nach einem Neustart.
+
 Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
 
 ## Demo-Modus
