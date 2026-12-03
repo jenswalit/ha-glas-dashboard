@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.4.2';
+const VERSION = '1.5.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -183,7 +183,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .tile .top { display:flex; align-items:flex-start; justify-content:space-between; gap: 8px; }
 .ico { width: 42px; height: 42px; border-radius: 50%; display:grid; place-items:center; background: var(--well); color: var(--fg2); flex: 0 0 auto; transition: background .3s, color .3s, box-shadow .3s; }
 .tile .val { font-size: 13px; font-weight: 600; color: var(--fg2); text-align:right; font-variant-numeric: tabular-nums; padding-top: 2px; }
-.tile .name { margin-top: auto; font-size: 15px; font-weight: 650; line-height: 1.2; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
+.tile .name { margin-top: auto; hyphens: auto; -webkit-hyphens: auto; font-size: 15px; font-weight: 650; line-height: 1.2; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
 .tile .state { font-size: 13px; color: var(--fg2); font-weight: 500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .tile.na { opacity: .5; }
 .tile.on .ico { background: var(--tint, var(--amber)); color: #fff; box-shadow: 0 0 22px -2px var(--glow, var(--amber-glow)); }
@@ -290,7 +290,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 /* Übersicht */
 .ov { display:grid; grid-template-columns: minmax(0,5fr) minmax(0,7fr); gap: var(--gap); margin-bottom: 26px; align-items:start; }
 .ov .col { display:flex; flex-direction:column; gap: var(--gap); min-width:0; }
-@media (max-width: 1000px) { .ov { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .ov { grid-template-columns: 1fr; } .ov .col:last-child { order: -1; } }
 .panel { padding: 16px 18px; }
 .panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display:flex; align-items:center; gap: 8px; color: var(--fg2); }
 .panel h3 ha-icon { --mdc-icon-size: 18px; }
@@ -333,6 +333,47 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .pagein > * { animation: rise .7s cubic-bezier(.16,1,.3,1) backwards; }
 .pagein > *:nth-child(2) { animation-delay: .05s; } .pagein > *:nth-child(3) { animation-delay: .1s; } .pagein > *:nth-child(4) { animation-delay: .15s; } .pagein > *:nth-child(n+5) { animation-delay: .2s; }
 
+/* Kompakt für flache Bildschirme (Wandtablet), damit die Übersicht ohne Scrollen passt */
+@media (max-height: 720px) and (min-width: 700px) {
+  .wrap { padding-top: 10px; padding-bottom: 24px; }
+  header { padding: 0 2px 8px; gap: 10px; }
+  .hello h1 { font-size: 24px; }
+  .hello .sub { margin-top: 2px; font-size: 13px; }
+  .roundbtn { width: 38px; height: 38px; }
+  .person { width: 28px; height: 28px; font-size: 12px; }
+  nav { margin-bottom: 10px; padding: 4px; }
+  nav button { padding: 7px 12px; font-size: 13.5px; }
+  nav .pill { top: 4px; bottom: 4px; }
+  .now-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; gap: 8px; padding-bottom: 2px; }
+  .now-row::-webkit-scrollbar { display: none; }
+  .cap { min-height: 44px; flex: 0 0 auto; padding: 5px 6px 5px 7px; }
+  .cap .ci, .cap .cb { width: 32px; height: 32px; }
+  .cap .t1 { font-size: 13px; } .cap .t2 { font-size: 11.5px; }
+  .section { margin-bottom: 12px; }
+  .sec-head { margin-bottom: 6px; }
+  .sec-head h2 { font-size: 16px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+  .tile { min-height: 96px; padding: 10px 11px; gap: 4px; }
+  .ico { width: 34px; height: 34px; }
+  .ico ha-icon, .ico ha-state-icon { --mdc-icon-size: 19px; }
+  .tile .name { font-size: 14px; }
+  .tile .state { font-size: 12px; }
+  .btns button { height: 32px; }
+  .tile.waste .top { display: none; }
+  .wrow { font-size: 13px; }
+  .wrows { gap: 3px; }
+  .ov { gap: 10px; margin-bottom: 14px; }
+  .ov .col { gap: 10px; }
+  .panel { padding: 12px 14px; }
+  .panel h3 { margin-bottom: 8px; font-size: 14px; }
+  .estat { padding: 9px 10px; }
+  .estat .v { font-size: 19px; }
+  .weather { padding: 14px 16px; gap: 10px; }
+  .weather .big { font-size: 38px; }
+  .ov { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
+  .ov .col:last-child { order: 0; }
+  .estats { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+}
 @media (prefers-reduced-motion: reduce) { .sun { animation: none; } .pagein > *, .cap { animation: none !important; } .tile { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .glass { -webkit-backdrop-filter:none; backdrop-filter:none; background: var(--glass-strong); } }
 `;
@@ -1084,6 +1125,7 @@ class GlasDashboardCard extends HTMLElement {
     root.innerHTML = '';
     const style = mk('style'); style.textContent = CSS;
     this.pageEl = mk('div', 'page');
+    this.pageEl.lang = 'de';
     this.pageEl.append(mk('div', 'sky'), mk('div', 'sun'));
     const wrap = mk('div', 'wrap');
 
