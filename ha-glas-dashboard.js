@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.6.1';
+const VERSION = '1.6.2';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -873,8 +873,10 @@ class ApplianceTile extends GenericTile {
     else if (run) txt = `Läuft seit ${this.card.since(s)}`;
     else if (fresh) txt = `Fertig seit ${this.card.since(H.states[it.done])}`;
     else if (done && doneAt) txt = `Aus · fertig ${this.card.when(doneAt)}`;
-    else if (s.state === 'off') txt = 'Aus';
-    else txt = STATE_DE[s.state] || s.state;
+    else if (s.state === 'off') {
+      const at = this.card.changedAt(this.id);
+      txt = at && Date.now() - at.getTime() < 7 * 86400000 ? `Aus seit ${this.card.when(at)}` : 'Aus';
+    } else txt = STATE_DE[s.state] || s.state;
     this.st.textContent = txt;
     this.val.textContent = run && pw !== null && pw > 1 ? fmtPower(pw) : num(e) !== null && num(e) > 0 ? `${fmtNum(num(e), 2)} kWh heute` : '';
     this.el.classList.toggle('on', !!run);
