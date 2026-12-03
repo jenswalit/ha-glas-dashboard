@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.9.1';
+const VERSION = '2.0.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -339,6 +339,54 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .room .lbtn ha-icon { --mdc-icon-size: 18px; }
 
 .cardhost { padding: 8px; overflow:hidden; }
+/* Bearbeiten */
+.editing .now-row, .editing .room .lbtn, .editing .rollo-all { pointer-events: none; opacity: .55; }
+.ed { outline: 2px dashed color-mix(in srgb, var(--fg) 30%, transparent); outline: 2px dashed rgba(127,127,127,.5); outline-offset: -2px; }
+.edcover { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 4; border-radius: inherit; cursor: pointer; }
+.edbar { position: absolute; top: 6px; right: 6px; z-index: 5; display: flex; gap: 4px; }
+.edbar button { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(250,244,236,.95); color: #2b2118; box-shadow: 0 2px 8px -2px rgba(0,0,0,.35); }
+.edbar button ha-icon { --mdc-icon-size: 17px; }
+.edbar button.del { background: var(--red); color: #fff; }
+.addtile { min-height: 96px; border: 2px dashed rgba(127,127,127,.55); border-radius: var(--r); display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--fg2); font-weight: 700; cursor: pointer; }
+.addsec { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px; margin: 6px 0 24px; border: 2px dashed rgba(127,127,127,.55); border-radius: var(--r); color: var(--fg2); font-weight: 700; font-size: 15px; }
+.sectools { display: inline-flex; gap: 6px; margin-left: 8px; }
+.sectools .del, .chipbtn.del { background: rgba(229,72,77,.15); color: var(--red); }
+.editbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 40; display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 16px; border-radius: 999px; background: rgba(250,244,236,.97); box-shadow: 0 16px 40px -12px rgba(0,0,0,.45); max-width: calc(100% - 24px); flex-wrap: wrap; }
+.page.dark .editbar { background: rgba(44,32,25,.97); }
+.eb-l { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; margin-right: 6px; }
+.dbtn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; border-radius: 999px; background: var(--well); font-weight: 700; font-size: 14px; }
+.dbtn ha-icon { --mdc-icon-size: 18px; }
+.dbtn.primary { background: var(--teal); color: #fff; }
+.dlg .dbody { display: flex; flex-direction: column; gap: 12px; }
+.dfoot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.fld { display: flex; flex-direction: column; gap: 5px; }
+.fl { font-size: 13px; font-weight: 700; color: var(--fg2); }
+.fh { font-size: 12px; color: var(--fg3); }
+.inp { height: 42px; border-radius: 12px; border: 1px solid rgba(127,127,127,.3); background: var(--well); color: var(--fg); font: inherit; font-size: 15px; padding: 0 12px; width: 100%; }
+select.inp { appearance: auto; }
+textarea.inp.code { height: 180px; padding: 10px 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.45; resize: vertical; }
+textarea.inp.code.big { height: 340px; }
+.irow { display: flex; gap: 10px; align-items: center; }
+.irow ha-icon { --mdc-icon-size: 28px; color: var(--fg2); }
+.cbrow { display: flex; gap: 10px; align-items: center; font-size: 14px; cursor: pointer; }
+.cbrow input { width: 20px; height: 20px; accent-color: var(--teal); }
+.dsec { font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--fg3); margin-top: 6px; }
+.adv summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--fg2); margin-bottom: 8px; }
+.picker { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.plist { max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; border-radius: 12px; }
+.prow { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; cursor: pointer; }
+.prow:hover, .prow:active { background: var(--well); }
+.prow ha-state-icon { color: var(--fg2); }
+.pt { min-width: 0; }
+.pn { font-weight: 650; font-size: 14px; }
+.pi { font-size: 12px; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entf { display: flex; flex-direction: column; gap: 6px; }
+.entv { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--well); }
+.entv .pn { flex: 1; min-width: 120px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 5px 5px 12px; border-radius: 999px; background: var(--well); font-size: 13.5px; font-weight: 600; }
+.chip button { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
+.chip ha-icon { --mdc-icon-size: 15px; }
 .sheet-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(20,12,6,.38); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .2s; }
 @keyframes fade { from { opacity: 0; } }
 .sheet > * { flex-shrink: 0; }
@@ -470,6 +518,7 @@ class Tile {
       if (e.target.closest('.noprop')) return;
       long = false; sx = e.clientX; sy = e.clientY;
       timer = setTimeout(() => {
+        if (this.card.editing) return;
         if (Date.now() - (this.card._scrollAt || 0) < 700) return; // beim Scrollen kein Detailfenster
         long = true; this.card.moreInfo(this.id);
       }, 520);
@@ -481,6 +530,7 @@ class Tile {
     el.addEventListener('pointercancel', cancel);
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); if (!long) this.card.moreInfo(this.id); long = true; });
     el.addEventListener('click', (e) => {
+      if (this.card.editing) return;
       if (e.target.closest('.noprop')) return;
       if (long) { long = false; return; }
       tap(e);
@@ -989,7 +1039,7 @@ class WasteTile extends Tile {
     const rows = this.list.map((x, i) => ({ ...x, s: st[i], d: wasteDays(st[i]) }))
       .filter((r) => maxD == null || (r.d !== null && r.d <= maxD))
       .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
-    this.el.style.display = rows.length || this.item.hide_empty === false ? '' : 'none';
+    this.el.style.display = rows.length || this.item.hide_empty === false || this.card.editing ? '' : 'none';
     if (!rows.length && this.item.hide_empty === false) { this.rows.innerHTML = ''; this.rows.appendChild(mk('div', 'wrow', 'Keine Abholung in Sicht')); }
     this.rows.innerHTML = '';
     for (const r of rows) {
@@ -1073,7 +1123,7 @@ class GlasDashboardCard extends HTMLElement {
     this.attachShadow({ mode: 'open' });
     this.page = LS.get('gd-page', 'home');
     this.tiles = [];
-    this.confirmState = new WeakMap();
+    this.confirmState = new Map();
   }
 
   setConfig(config) {
@@ -1246,7 +1296,12 @@ class GlasDashboardCard extends HTMLElement {
       const next = order[(order.indexOf(LS.get('gd-bd', 'warm')) + 1) % 3];
       LS.set('gd-bd', next); this.applyTheme();
     });
-    tools.append(this.people, this.bdBtn, this.themeBtn);
+    this.editBtn = mk('button', 'roundbtn glass');
+    const edi = mk('ha-icon'); edi.setAttribute('icon', 'mdi:pencil-outline'); this.editBtn.appendChild(edi);
+    this.editBtn.title = 'Dashboard bearbeiten';
+    this.editBtn.style.display = this._hass && this._hass.user && this._hass.user.is_admin ? '' : 'none';
+    this.editBtn.addEventListener('click', () => (this.editing ? this.cancelEdit() : this.startEdit()));
+    tools.append(this.people, this.editBtn, this.bdBtn, this.themeBtn);
     header.append(hello, tools);
 
     // Navigation
@@ -1327,9 +1382,16 @@ class GlasDashboardCard extends HTMLElement {
     });
   }
 
-  renderPage(animate) {
+  rerender() {
+    const sc = this.pageEl.classList.contains('scroller');
+    const pos = sc ? this.pageEl.scrollTop : window.scrollY;
+    this.renderPage(false, true);
+    requestAnimationFrame(() => { if (sc) this.pageEl.scrollTop = pos; else window.scrollTo(0, pos); });
+  }
+
+  renderPage(animate, keepScroll) {
     this.closeSheet();
-    if (this.pageEl && this.pageEl.classList.contains('scroller')) this.pageEl.scrollTop = 0;
+    if (!keepScroll && this.pageEl && this.pageEl.classList.contains('scroller')) this.pageEl.scrollTop = 0;
     this.tiles = [];
     this.body.innerHTML = '';
     this.body.className = animate ? 'pagein' : '';
@@ -1337,24 +1399,31 @@ class GlasDashboardCard extends HTMLElement {
     if (this.page === 'home') this.renderOverview();
     else {
       const p = this.config.pages.find((x) => x.id === this.page);
-      for (const sec of p.sections || []) this.body.appendChild(this.renderSection(sec));
+      if (this.editing && !p.sections) p.sections = [];
+      (p.sections || []).forEach((sec, i) => this.body.appendChild(this.renderSection(sec, { list: p.sections, idx: i })));
+      if (this.editing) {
+        const add = mk('button', 'addsec'); const ai = mk('ha-icon'); ai.setAttribute('icon', 'mdi:plus'); add.append(ai, 'Abschnitt / Raum hinzufügen');
+        add.addEventListener('click', () => this.editSection(null, p.sections));
+        this.body.appendChild(add);
+      }
     }
     this.movePill();
     if (this._hass) this.updateAll(true);
     setTimeout(() => this.movePill(), 300);
   }
 
-  renderSection(sec) {
+  renderSection(sec, opt = {}) {
     const box = mk('div', 'section');
     if (sec.id) box.dataset.sec = sec.id;
-    if (sec.title) {
+    if (sec.title || this.editing) {
       const h = mk('div', 'sec-head');
       if (sec.icon) { const i = mk('ha-icon'); i.setAttribute('icon', sec.icon); h.appendChild(i); }
       h.appendChild(mk('h2', null, sec.title));
       const meta = mk('span', 'meta'); h.appendChild(meta);
       h.appendChild(mk('span', 'spacer'));
       const lights = this.roomLights(sec);
-      if (lights.length > 1) {
+      if (this.editing) this.sectionTools(h, sec, opt);
+      else if (lights.length > 1) {
         const b = mk('button', 'chipbtn');
         const i = mk('ha-icon'); i.setAttribute('icon', 'mdi:lightbulb-group-off-outline'); b.append(i, 'Alle aus');
         b.addEventListener('click', () => this._hass.callService('light', 'turn_off', { entity_id: lights }));
@@ -1368,18 +1437,404 @@ class GlasDashboardCard extends HTMLElement {
       box.appendChild(h);
     }
     const grid = mk('div', 'grid');
-    for (const it of sec.items || []) {
+    if (this.editing && !sec.items) sec.items = [];
+    (sec.items || []).forEach((it, idx) => {
       const T = TILE_FOR(it);
       const t = new T(this, it);
       const o = typeof it === 'string' ? {} : it;
       if (o.size === 2) t.el.classList.add('w2');
       if (o.size === 1) t.el.classList.remove('w2');
       if (o.size === 'full') t.el.classList.add('wfull');
+      if (this.editing) this.tileTools(t.el, sec, idx);
       grid.appendChild(t.el);
       this.tiles.push(t);
+    });
+    if (this.editing) {
+      const add = mk('div', 'addtile'); const ai = mk('ha-icon'); ai.setAttribute('icon', 'mdi:plus'); add.append(ai, 'Kachel');
+      add.addEventListener('click', () => this.addItem(sec));
+      grid.appendChild(add);
     }
     box.appendChild(grid);
     return box;
+  }
+
+  // ===========================================================================
+  // Bearbeiten-Modus (nur Admins)
+  // ===========================================================================
+  startEdit() {
+    if (!(this._hass && this._hass.user && this._hass.user.is_admin)) return;
+    this._origRaw = JSON.stringify(this.config);
+    this.config = JSON.parse(this._origRaw);
+    this.dcMap = null;
+    this.editing = true;
+    this.pageEl.classList.add('editing');
+    if (!this.editBar) {
+      const bar = mk('div', 'editbar');
+      const lbl = mk('span', 'eb-l'); const li = mk('ha-icon'); li.setAttribute('icon', 'mdi:pencil'); lbl.append(li, 'Bearbeiten');
+      const b = (text, icon, cls, fn) => { const x = mk('button', `dbtn ${cls || ''}`); const i = mk('ha-icon'); i.setAttribute('icon', icon); x.append(i, text); x.addEventListener('click', fn); return x; };
+      bar.append(lbl, b('Einstellungen', 'mdi:cog-outline', '', () => this.editSettings()), b('Abbrechen', 'mdi:close', '', () => this.cancelEdit()), b('Speichern', 'mdi:content-save-outline', 'primary', () => this.saveEdit()));
+      this.editBar = bar;
+    }
+    this.pageEl.appendChild(this.editBar);
+    this.toast('Bearbeiten: Änderungen werden erst mit „Speichern“ übernommen.');
+    this.rerender();
+  }
+
+  cancelEdit() {
+    if (!this.editing) return;
+    this.config = JSON.parse(this._origRaw);
+    this.endEdit();
+  }
+
+  endEdit() {
+    this.editing = false;
+    this.dcMap = null;
+    this.pageEl.classList.remove('editing');
+    if (this.editBar) this.editBar.remove();
+    this.closeSheet();
+    this.build();
+    this.updateAll(true);
+  }
+
+  dirty() { this.dcMap = null; this.rerender(); }
+
+  async saveEdit() {
+    const real = this._real || this._hass;
+    const seg = (location.pathname.split('/')[1] || 'lovelace');
+    const url_path = seg === 'lovelace' ? null : seg;
+    try {
+      const cur = await real.callWS({ type: 'lovelace/config', url_path });
+      const backup = JSON.stringify(cur);
+      let hit = null;
+      const walk = (cards) => {
+        for (let i = 0; i < (cards || []).length; i++) {
+          const c = cards[i];
+          if (!c) continue;
+          if (c.type === 'custom:glas-dashboard-card' && (hit === null || JSON.stringify(c) === this._origRaw)) hit = { cards, i };
+          if (c.cards) walk(c.cards);
+        }
+      };
+      for (const v of cur.views || []) { walk(v.cards); for (const sct of v.sections || []) walk(sct.cards); }
+      if (!hit) throw new Error('Karte im Dashboard nicht gefunden');
+      const clean = JSON.parse(JSON.stringify(this.config));
+      hit.cards[hit.i] = clean;
+      const key = `gd-backups-${url_path || 'lovelace'}`;
+      let list = []; try { list = JSON.parse(LS.get(key, '[]')); } catch { list = []; }
+      list.unshift({ at: Date.now(), config: backup }); list = list.slice(0, 5);
+      LS.set(key, JSON.stringify(list));
+      await real.callWS({ type: 'lovelace/config/save', url_path, config: cur });
+      this._origRaw = JSON.stringify(clean);
+      this.toast('Gespeichert. Die vorherige Fassung ist als Sicherung auf diesem Gerät abgelegt.');
+      this.endEdit();
+    } catch (e) {
+      this.toast(`Speichern fehlgeschlagen: ${e.message || e}`);
+    }
+  }
+
+  async restoreBackup() {
+    const real = this._real || this._hass;
+    const seg = (location.pathname.split('/')[1] || 'lovelace');
+    const url_path = seg === 'lovelace' ? null : seg;
+    const key = `gd-backups-${url_path || 'lovelace'}`;
+    let list = []; try { list = JSON.parse(LS.get(key, '[]')); } catch { list = []; }
+    if (!list.length) { this.toast('Keine Sicherung auf diesem Gerät.'); return; }
+    if (!this.confirm('restore', 'Nochmal tippen: letzte Sicherung wiederherstellen')) return;
+    try {
+      await real.callWS({ type: 'lovelace/config/save', url_path, config: JSON.parse(list[0].config) });
+      list.shift(); LS.set(key, JSON.stringify(list));
+      this.toast('Sicherung wiederhergestellt.');
+      this.editing = false; this.pageEl.classList.remove('editing'); if (this.editBar) this.editBar.remove(); this.closeSheet();
+    } catch (e) { this.toast(`Wiederherstellen fehlgeschlagen: ${e.message || e}`); }
+  }
+
+  // --- Werkzeuge an Kacheln und Abschnitten -------------------------------------
+  tileTools(el, sec, idx) {
+    el.classList.add('ed');
+    const cover = mk('div', 'edcover');
+    cover.addEventListener('click', (e) => { e.stopPropagation(); this.editItem(sec, idx); });
+    const bar = mk('div', 'edbar');
+    const b = (icon, title, fn, cls) => { const x = mk('button', cls || ''); x.title = title; const i = mk('ha-icon'); i.setAttribute('icon', icon); x.appendChild(i); x.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); bar.appendChild(x); };
+    if (idx > 0) b('mdi:chevron-left', 'Nach vorne', () => { const a = sec.items; [a[idx - 1], a[idx]] = [a[idx], a[idx - 1]]; this.dirty(); });
+    if (idx < sec.items.length - 1) b('mdi:chevron-right', 'Nach hinten', () => { const a = sec.items; [a[idx + 1], a[idx]] = [a[idx], a[idx + 1]]; this.dirty(); });
+    b('mdi:pencil', 'Bearbeiten', () => this.editItem(sec, idx));
+    b('mdi:close', 'Entfernen', () => { sec.items.splice(idx, 1); this.dirty(); }, 'del');
+    el.append(cover, bar);
+  }
+
+  sectionTools(h, sec, opt) {
+    const wrap = mk('span', 'sectools');
+    const b = (icon, title, fn, cls) => { const x = mk('button', `chipbtn ${cls || ''}`); x.title = title; const i = mk('ha-icon'); i.setAttribute('icon', icon); x.appendChild(i); x.addEventListener('click', fn); wrap.appendChild(x); };
+    b('mdi:pencil', 'Abschnitt bearbeiten', () => this.editSection(sec, opt.list, opt));
+    if (opt.list) {
+      if (opt.idx > 0) b('mdi:arrow-up', 'Nach oben', () => { const a = opt.list; [a[opt.idx - 1], a[opt.idx]] = [a[opt.idx], a[opt.idx - 1]]; this.dirty(); });
+      if (opt.idx < opt.list.length - 1) b('mdi:arrow-down', 'Nach unten', () => { const a = opt.list; [a[opt.idx + 1], a[opt.idx]] = [a[opt.idx], a[opt.idx + 1]]; this.dirty(); });
+      b('mdi:delete-outline', 'Abschnitt löschen', () => { if (this.confirm(`delsec-${sec.id}`, `Nochmal tippen: „${sec.title || 'Abschnitt'}“ mit ${(sec.items || []).length} Kacheln löschen`)) { opt.list.splice(opt.idx, 1); this.dirty(); } }, 'del');
+    }
+    h.appendChild(wrap);
+  }
+
+  // --- Dialoge -------------------------------------------------------------------
+  dialog(title, icon) {
+    this.closeSheet();
+    const bg = mk('div', 'sheet-bg'); const box = mk('div', 'sheet dlg'); bg.appendChild(box);
+    bg.addEventListener('click', (ev) => { if (ev.target === bg) this.closeSheet(); });
+    this._escKey = (ev) => { if (ev.key === 'Escape') this.closeSheet(); };
+    window.addEventListener('keydown', this._escKey);
+    const head = mk('div', 'sh-head');
+    const ic = mk('div', 'ico'); ic.style.background = 'var(--fg2)'; const i = mk('ha-icon'); i.setAttribute('icon', icon || 'mdi:pencil'); ic.appendChild(i);
+    const close = mk('button', 'roundbtn'); const ci = mk('ha-icon'); ci.setAttribute('icon', 'mdi:close'); close.appendChild(ci);
+    close.addEventListener('click', () => this.closeSheet());
+    const ttl = mk('div', 'sh-title'); ttl.appendChild(mk('div', 'sh-name', title));
+    head.append(ic, ttl, close);
+    const body = mk('div', 'dbody'); const foot = mk('div', 'dfoot');
+    box.append(head, body, foot);
+    this.pageEl.appendChild(bg);
+    this.sheet = { el: bg };
+    const btn = (text, cls, fn) => { const x = mk('button', `dbtn ${cls || ''}`, text); x.addEventListener('click', fn); foot.appendChild(x); return x; };
+    return { body, foot, btn, close: () => this.closeSheet() };
+  }
+
+  field(label, el, hint) {
+    const f = mk('label', 'fld'); f.appendChild(mk('span', 'fl', label)); f.appendChild(el);
+    if (hint) f.appendChild(mk('span', 'fh', hint));
+    return f;
+  }
+
+  input(value, ph) { const x = mk('input', 'inp'); x.type = 'text'; x.value = value ?? ''; if (ph) x.placeholder = ph; return x; }
+
+  // Suchliste über alle Entitäten
+  picker(onPick, domains) {
+    const box = mk('div', 'picker');
+    const q = this.input('', 'Suchen: Name oder Entitäts-ID …');
+    const list = mk('div', 'plist');
+    box.append(q, list);
+    const H = this._hass;
+    const all = Object.values(H.states).filter((s) => !domains || domains.includes(domainOf(s.entity_id)));
+    const draw = () => {
+      const t = q.value.trim().toLowerCase();
+      const hits = all.filter((s) => !t || s.entity_id.toLowerCase().includes(t) || String(s.attributes.friendly_name || '').toLowerCase().includes(t))
+        .sort((a, b) => String(a.attributes.friendly_name || a.entity_id).localeCompare(String(b.attributes.friendly_name || b.entity_id), 'de')).slice(0, 60);
+      list.innerHTML = '';
+      for (const s of hits) {
+        const row = mk('div', 'prow');
+        const ic = document.createElement('ha-state-icon'); ic.hass = H; ic.stateObj = s;
+        const tx = mk('div', 'pt'); tx.append(mk('div', 'pn', s.attributes.friendly_name || s.entity_id), mk('div', 'pi', `${s.entity_id} · ${STATE_DE[s.state] || s.state}`));
+        row.append(ic, tx);
+        row.addEventListener('click', (e) => { e.preventDefault(); onPick(s.entity_id); });
+        list.appendChild(row);
+      }
+      if (!hits.length) list.appendChild(mk('div', 'pi', 'Nichts gefunden.'));
+    };
+    q.addEventListener('input', draw);
+    draw();
+    setTimeout(() => q.focus(), 50);
+    return box;
+  }
+
+  // Feld für eine einzelne Entität (anzeigen + ändern)
+  entField(value, onChange, domains) {
+    const box = mk('div', 'entf');
+    const show = mk('div', 'entv');
+    const draw = (v) => {
+      show.innerHTML = '';
+      const s = v && this._hass.states[v];
+      show.append(mk('span', 'pn', v ? (s ? s.attributes.friendly_name || v : v) : '– keine –'), mk('span', 'pi', v || ''));
+      const ch = mk('button', 'chipbtn', 'ändern');
+      ch.addEventListener('click', (e) => { e.preventDefault(); if (box.querySelector('.picker')) return; box.appendChild(this.picker((id) => { box.querySelector('.picker').remove(); onChange(id); draw(id); }, domains)); });
+      show.appendChild(ch);
+      if (v) { const rm = mk('button', 'chipbtn', 'leeren'); rm.addEventListener('click', (e) => { e.preventDefault(); onChange(undefined); draw(undefined); }); show.appendChild(rm); }
+    };
+    draw(value);
+    box.appendChild(show);
+    return box;
+  }
+
+  // Liste von Entitäten als Chips
+  chipList(values, onChange, domains) {
+    const box = mk('div', 'entf');
+    let vals = [...(values || [])];
+    const chips = mk('div', 'chips');
+    const draw = () => {
+      chips.innerHTML = '';
+      vals.forEach((v, i) => {
+        const id = typeof v === 'string' ? v : v.entity;
+        const s = this._hass.states[id];
+        const c = mk('span', 'chip', (typeof v === 'object' && v.name) || (s && s.attributes.friendly_name) || id);
+        const x = mk('button'); const xi = mk('ha-icon'); xi.setAttribute('icon', 'mdi:close'); x.appendChild(xi);
+        x.addEventListener('click', (e) => { e.preventDefault(); vals.splice(i, 1); onChange(vals); draw(); });
+        c.appendChild(x); chips.appendChild(c);
+      });
+      const add = mk('button', 'chipbtn', '+ hinzufügen');
+      add.addEventListener('click', (e) => { e.preventDefault(); if (box.querySelector('.picker')) return; box.appendChild(this.picker((id) => { box.querySelector('.picker').remove(); vals.push(id); onChange(vals); draw(); }, domains)); });
+      chips.appendChild(add);
+    };
+    draw();
+    box.appendChild(chips);
+    return box;
+  }
+
+  // --- Kachel bearbeiten / hinzufügen ---------------------------------------------
+  editItem(sec, idx) {
+    let it = sec.items[idx];
+    if (typeof it === 'string') it = { entity: it };
+    const work = JSON.parse(JSON.stringify(it));
+    const s = work.entity && this._hass.states[work.entity];
+    const d = this.dialog(work.name || (s && s.attributes.friendly_name) || work.entity || work.type || 'Kachel', 'mdi:pencil');
+    const special = work.type && work.type !== 'appliance';
+    if (!special) d.body.appendChild(this.field('Entität', this.entField(work.entity, (v) => { work.entity = v; json.value = JSON.stringify(work, null, 2); })));
+    const name = this.input(work.name, s ? s.attributes.friendly_name : 'Name');
+    name.addEventListener('input', () => { work.name = name.value || undefined; json.value = JSON.stringify(work, null, 2); });
+    d.body.appendChild(this.field('Name', name));
+    const icon = this.input(work.icon, 'z. B. mdi:lamp – leer = automatisch');
+    const prev = mk('ha-icon'); prev.setAttribute('icon', work.icon || 'mdi:help-circle-outline');
+    const row = mk('div', 'irow'); row.append(icon, prev);
+    icon.addEventListener('input', () => { work.icon = icon.value || undefined; prev.setAttribute('icon', icon.value || 'mdi:help-circle-outline'); json.value = JSON.stringify(work, null, 2); });
+    d.body.appendChild(this.field('Symbol', row, 'Namen von https://pictogrammers.com/library/mdi/ mit „mdi:“ davor'));
+    const size = mk('select', 'inp');
+    for (const [v, t] of [['', 'automatisch'], ['1', '1 Spalte'], ['2', '2 Spalten'], ['full', 'ganze Breite']]) { const o = mk('option', null, t); o.value = v; size.appendChild(o); }
+    size.value = work.size == null ? '' : String(work.size);
+    size.addEventListener('change', () => { work.size = size.value === '' ? undefined : size.value === 'full' ? 'full' : Number(size.value); json.value = JSON.stringify(work, null, 2); });
+    d.body.appendChild(this.field('Breite', size));
+    if (domainOf(work.entity) === 'light') {
+      const cb = mk('input'); cb.type = 'checkbox'; cb.checked = !!work.ambient;
+      cb.addEventListener('change', () => { work.ambient = cb.checked || undefined; json.value = JSON.stringify(work, null, 2); });
+      const l = mk('label', 'cbrow'); l.append(cb, mk('span', null, 'Dauerlicht (zählt nicht als „Licht an“, wird nicht mitgeschaltet)'));
+      d.body.appendChild(l);
+    }
+    const json = mk('textarea', 'inp code'); json.value = JSON.stringify(work, null, 2); json.spellcheck = false;
+    const det = mk('details', 'adv'); det.appendChild(mk('summary', null, 'Erweitert (alle Optionen als JSON)')); det.appendChild(json);
+    if (special) det.open = true;
+    d.body.appendChild(det);
+    d.btn('Abbrechen', '', () => d.close());
+    d.btn('Übernehmen', 'primary', () => {
+      let out;
+      try { out = JSON.parse(json.value); } catch (e) { this.toast(`JSON fehlerhaft: ${e.message}`); return; }
+      Object.keys(out).forEach((k) => out[k] === undefined && delete out[k]);
+      sec.items[idx] = out;
+      d.close(); this.dirty();
+    });
+  }
+
+  addItem(sec) {
+    const d = this.dialog('Kachel hinzufügen', 'mdi:plus');
+    const tpl = mk('select', 'inp');
+    const TPL = {
+      '': 'Entität auswählen (Kachelart automatisch)',
+      rollo: 'Rollo aus drei Skripten (auf / halb / zu)',
+      appliance: 'Haushaltsgerät (läuft seit …, Verbrauch)',
+      waste: 'Müll (Tonnen mit Tagen bis zur Abholung)',
+      card: 'Andere Lovelace-Karte (JSON)',
+    };
+    for (const [k, v] of Object.entries(TPL)) { const o = mk('option', null, v); o.value = k; tpl.appendChild(o); }
+    d.body.appendChild(this.field('Art', tpl));
+    const area = mk('div');
+    d.body.appendChild(area);
+    const SKEL = {
+      rollo: { type: 'rollo', name: 'Rollo', up: 'script.…', half: 'script.…', down: 'script.…' },
+      appliance: { type: 'appliance', entity: 'input_boolean.…', name: 'Gerät', icon: 'mdi:washing-machine', power: 'sensor.…_power', energy: 'sensor.…_energy' },
+      waste: { type: 'waste', name: 'Müll', show_days: 1, entities: [{ entity: 'sensor.…', name: 'Restmüll' }] },
+      card: { type: 'card', card: { type: 'entities', entities: [] } },
+    };
+    let json = null;
+    const draw = () => {
+      area.innerHTML = '';
+      json = null;
+      if (!tpl.value) {
+        area.appendChild(this.picker((id) => {
+          const s = this._hass.states[id];
+          sec.items.push({ entity: id, name: (s && s.attributes.friendly_name) || undefined });
+          d.close(); this.dirty();
+        }));
+      } else {
+        json = mk('textarea', 'inp code'); json.spellcheck = false; json.value = JSON.stringify(SKEL[tpl.value], null, 2);
+        area.appendChild(this.field('Vorlage anpassen (Entitäten eintragen)', json, 'Entitäts-IDs findest du über die Suche bei einer normalen Kachel oder in HA unter Entitäten.'));
+      }
+    };
+    tpl.addEventListener('change', draw);
+    draw();
+    d.btn('Abbrechen', '', () => d.close());
+    d.btn('Hinzufügen', 'primary', () => {
+      if (!json) { this.toast('Bitte oben eine Entität antippen.'); return; }
+      let out; try { out = JSON.parse(json.value); } catch (e) { this.toast(`JSON fehlerhaft: ${e.message}`); return; }
+      sec.items.push(out); d.close(); this.dirty();
+    });
+  }
+
+  editSection(sec, list, opt = {}) {
+    const isNew = !sec;
+    const work = sec ? { ...sec } : { id: `sec-${Date.now().toString(36)}`, title: '', icon: 'mdi:door', items: [] };
+    const glance = !!opt.glance;
+    const d = this.dialog(isNew ? 'Abschnitt hinzufügen' : `Abschnitt „${work.title || ''}“`, 'mdi:view-grid-plus-outline');
+    const title = this.input(work.title, 'z. B. Wohnzimmer');
+    d.body.appendChild(this.field('Titel', title));
+    let icon;
+    if (!glance) {
+      icon = this.input(work.icon, 'z. B. mdi:sofa-outline');
+      const prev = mk('ha-icon'); prev.setAttribute('icon', work.icon || 'mdi:door');
+      const row = mk('div', 'irow'); row.append(icon, prev);
+      icon.addEventListener('input', () => prev.setAttribute('icon', icon.value || 'mdi:door'));
+      d.body.appendChild(this.field('Symbol', row));
+      const cb = mk('input'); cb.type = 'checkbox'; cb.checked = work.room !== false;
+      cb.addEventListener('change', () => { work.room = cb.checked ? undefined : false; });
+      const l = mk('label', 'cbrow'); l.append(cb, mk('span', null, 'Als Raum in der Übersicht zeigen'));
+      d.body.appendChild(l);
+      d.body.appendChild(this.field('Temperatur für die Raumübersicht', this.entField(work.temp, (v) => { work.temp = v; }, ['sensor', 'climate'])));
+    }
+    d.btn('Abbrechen', '', () => d.close());
+    d.btn(isNew ? 'Hinzufügen' : 'Übernehmen', 'primary', () => {
+      if (glance) { this.config.overview.glance_title = title.value || undefined; d.close(); this.dirty(); return; }
+      work.title = title.value || 'Ohne Titel';
+      work.icon = icon.value || undefined;
+      if (work.temp === undefined) delete work.temp;
+      if (work.room === undefined) delete work.room;
+      if (isNew) list.push(work); else { Object.keys(sec).forEach((k) => delete sec[k]); Object.assign(sec, work); }
+      d.close(); this.dirty();
+    });
+  }
+
+  // --- Einstellungen ----------------------------------------------------------------
+  editSettings() {
+    const c = this.config;
+    c.overview = c.overview || {};
+    const ov = c.overview;
+    const d = this.dialog('Einstellungen', 'mdi:cog-outline');
+    const B = d.body;
+    const name = this.input(c.name, 'leer = Vorname des HA-Benutzers');
+    name.addEventListener('input', () => { c.name = name.value || undefined; });
+    B.appendChild(this.field('Begrüßung', name));
+    B.appendChild(this.field('Personen oben rechts', this.chipList(c.people, (v) => { c.people = v; }, ['person'])));
+    B.appendChild(this.field('Wetter', this.entField(ov.weather, (v) => { ov.weather = v; }, ['weather'])));
+    B.appendChild(this.field('Heizungen in der Übersicht', this.chipList(ov.climate, (v) => { ov.climate = v; }, ['climate'])));
+    const blur = mk('input'); blur.type = 'checkbox'; blur.checked = c.blur !== false;
+    blur.addEventListener('change', () => { c.blur = blur.checked ? undefined : false; });
+    const lb = mk('label', 'cbrow'); lb.append(blur, mk('span', null, 'Glas-Unschärfe (aus = matte Flächen, schneller auf schwachen Geräten)'));
+    B.appendChild(lb);
+    B.appendChild(mk('div', 'dsec', 'Am Tablet ausblenden'));
+    const hide = new Set(ov.compact_hide || []);
+    for (const [k, t] of [['lights', 'Hinweis „Lichter an“'], ['heat', 'Hinweis „Heizungen heizen“'], ['media', 'Hinweis „Musik/TV läuft“'], ['open', 'Hinweis „offen“'], ['waste', 'Hinweis „Müll“'], ['notice', 'Eigene Hinweise (Post, Alarmanlage …)']]) {
+      const cb = mk('input'); cb.type = 'checkbox'; cb.checked = hide.has(k);
+      cb.addEventListener('change', () => { if (cb.checked) hide.add(k); else hide.delete(k); ov.compact_hide = [...hide]; });
+      const l = mk('label', 'cbrow'); l.append(cb, mk('span', null, t)); B.appendChild(l);
+    }
+    B.appendChild(mk('div', 'dsec', 'Energie jetzt'));
+    ov.energy = ov.energy || {};
+    for (const [k, t] of [['pv', 'Sonne (Leistung)'], ['pv_today', 'Sonne heute (kWh)'], ['home', 'Hausverbrauch (Leistung)'], ['grid', 'Netz (Leistung, + = Bezug)'], ['grid_import_today', 'Netzbezug heute (kWh)'], ['grid_export_today', 'Einspeisung heute (kWh)'], ['battery_soc', 'Akku Ladestand (%)'], ['battery_power', 'Akku Leistung (+ = laden)']]) {
+      B.appendChild(this.field(t, this.entField(ov.energy[k], (v) => { ov.energy[k] = v; }, ['sensor'])));
+    }
+    B.appendChild(mk('div', 'dsec', 'Fortgeschritten'));
+    const all = mk('textarea', 'inp code big'); all.spellcheck = false; all.value = JSON.stringify(c, null, 2);
+    const det = mk('details', 'adv'); det.appendChild(mk('summary', null, 'Gesamte Konfiguration als JSON')); det.appendChild(all);
+    let allDirty = false; all.addEventListener('input', () => { allDirty = true; });
+    B.appendChild(det);
+    const rb = mk('button', 'chipbtn'); const ri = mk('ha-icon'); ri.setAttribute('icon', 'mdi:backup-restore'); rb.append(ri, 'Letzte gespeicherte Fassung wiederherstellen');
+    rb.addEventListener('click', (e) => { e.preventDefault(); this.restoreBackup(); });
+    B.appendChild(rb);
+    d.btn('Schließen', 'primary', () => {
+      if (allDirty) {
+        try { const n = JSON.parse(all.value); if (!Array.isArray(n.pages)) throw new Error('"pages" fehlt'); this.config = n; } catch (e) { this.toast(`JSON fehlerhaft: ${e.message}`); return; }
+      }
+      d.close(); this.dirty(); this.applyTheme(); this.peopleSig = null; this.updateHeader();
+    });
   }
 
   // --- Übersicht ---------------------------------------------------------------
@@ -1390,7 +1845,12 @@ class GlasDashboardCard extends HTMLElement {
     this.body.appendChild(this.ovTop);
     this.ovTop.appendChild(this.nowRow);
     this.nowSig = null;
-    if (c.glance && c.glance.length) this.ovTop.appendChild(this.renderSection({ title: c.glance_title || 'Auf einen Blick', icon: 'mdi:eye-outline', items: c.glance }));
+    if (c.glance && (c.glance.length || this.editing)) this.ovTop.appendChild(this.renderSection({ title: c.glance_title || 'Auf einen Blick', icon: 'mdi:eye-outline', items: c.glance }, { glance: true }));
+    else if (this.editing) {
+      const add = mk('button', 'addsec'); const ai = mk('ha-icon'); ai.setAttribute('icon', 'mdi:plus'); add.append(ai, 'Block „Auf einen Blick“ anlegen');
+      add.addEventListener('click', () => { this.config.overview = this.config.overview || {}; this.config.overview.glance = []; this.dirty(); });
+      this.ovTop.appendChild(add);
+    }
     const ov = mk('div', 'ov');
     const colL = mk('div', 'col'); const colR = mk('div', 'col');
     ov.append(colL, colR);

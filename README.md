@@ -53,6 +53,17 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
 2. Einstellungen → Dashboards → ⋮ → Ressourcen → `/local/ha-glas-dashboard.js?v=1`, Typ **JavaScript-Modul**. Bei jedem Update die Zahl hinter `?v=` erhöhen.
 3. Dashboard anlegen wie oben.
 
+## Bearbeiten im Dashboard
+
+Admins sehen oben rechts einen **Stift**. Damit wechselt das Dashboard in den Bearbeiten-Modus:
+
+- **Kacheln:** ‹ › verschieben, ✎ bearbeiten (Entität, Name, Symbol, Breite, Dauerlicht, alle Optionen als JSON), ✕ entfernen. „+ Kachel“ sucht in allen Entitäten. Rollo, Haushaltsgerät, Müll und fremde Karten gibt es als Vorlage.
+- **Abschnitte/Räume:** umbenennen, Symbol, „als Raum in der Übersicht“, Temperatur, nach oben/unten, löschen. „+ Abschnitt / Raum hinzufügen“ am Seitenende. In der Übersicht ist „Auf einen Blick“ ebenso bearbeitbar.
+- **Einstellungen:** Begrüßung, Personen, Wetter, Heizungen in der Übersicht, Glas-Unschärfe, was am Tablet ausgeblendet wird, Energie-Sensoren, gesamte Konfiguration als JSON.
+- **Speichern** schreibt die Konfiguration in das Dashboard. Vorher wird die bisherige Fassung als Sicherung im Browser abgelegt (die letzten 5). „Letzte gespeicherte Fassung wiederherstellen“ steht in den Einstellungen.
+
+Schalten ist im Bearbeiten-Modus gesperrt. Nicht-Admins sehen den Stift nicht.
+
 ## Konfiguration
 
 Die Karte steht allein in einer **Panel-Ansicht**:
