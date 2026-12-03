@@ -1,0 +1,576 @@
+# Demo: erfundenes Haus, alle Werte ausgedacht. In einer Panel-Ansicht einfügen.
+# demo_states ersetzt die echten Zustände, Schalten wirkt nur im Browser.
+type: custom:glas-dashboard-card
+name: Alex
+people:
+- person.alex
+- person.sam
+- person.mia
+overview:
+  weather: weather.zuhause
+  energy:
+    page: energie
+    pv: sensor.pv_leistung
+    pv_today: sensor.pv_heute
+    home: sensor.hausverbrauch
+    grid: sensor.netzleistung
+    grid_import_today: sensor.netzbezug_heute
+    grid_export_today: sensor.einspeisung_heute
+    battery_soc: sensor.akku_ladestand
+    battery_power: sensor.akku_leistung
+  climate:
+  - entity: climate.wohnzimmer
+    name: Wohnzimmer
+  - entity: climate.bad
+    name: Bad
+  - entity: climate.schlafzimmer
+    name: Schlafzimmer
+  - entity: climate.kinderzimmer
+    name: Kinderzimmer
+  rollos:
+    up: script.alle_rollos_auf
+    down: script.alle_rollos_zu
+  notices:
+  - entity: input_boolean.post
+    state: 'on'
+    text: Post ist da
+    text2: since
+    icon: mdi:mailbox-up-outline
+    tone: blue
+    reset: input_boolean.post
+pages:
+- id: eg
+  name: Erdgeschoss
+  icon: mdi:home-floor-0
+  sections:
+  - id: wohnzimmer
+    title: Wohnzimmer
+    icon: mdi:sofa-outline
+    items:
+    - entity: light.wohnzimmer_decke
+      name: Decke
+    - entity: light.stehlampe
+      name: Stehlampe
+    - entity: light.lichterkette
+      name: Lichterkette
+      ambient: true
+      icon: mdi:string-lights
+    - type: rollo
+      name: Rollo
+      up: script.rollo_wohnzimmer_auf
+      half: script.rollo_wohnzimmer_halb
+      down: script.rollo_wohnzimmer_zu
+    - entity: climate.wohnzimmer
+      name: Heizung
+    - entity: media_player.wohnzimmer
+      name: Lautsprecher
+    - entity: media_player.fernseher
+      name: Fernseher
+    - entity: scene.filmabend
+      name: Filmabend
+      icon: mdi:movie-open-outline
+    - entity: switch.weihnachtsbaum
+      name: Weihnachtsbaum
+      icon: mdi:pine-tree
+  - id: kueche
+    title: Küche & Essen
+    icon: mdi:silverware-fork-knife
+    items:
+    - entity: light.esstisch
+      name: Esstisch
+    - entity: light.kueche
+      name: Küche
+    - entity: scene.abendessen
+      name: Abendessen
+      icon: mdi:silverware
+    - entity: switch.kaffeemaschine
+      name: Kaffeemaschine
+      icon: mdi:coffee-maker-outline
+    - type: appliance
+      entity: input_boolean.spuelmaschine_laeuft
+      name: Spülmaschine
+      icon: mdi:dishwasher
+      done: input_boolean.spuelmaschine_fertig
+      power: sensor.spuelmaschine_leistung
+    - type: appliance
+      entity: input_boolean.waschmaschine_laeuft
+      name: Waschmaschine
+      icon: mdi:washing-machine
+      done: input_boolean.waschmaschine_fertig
+  - id: flur
+    title: Flur
+    icon: mdi:door-open
+    items:
+    - entity: light.flur
+      name: Licht
+    - entity: binary_sensor.haustuer
+      name: Haustür
+    - entity: binary_sensor.bewegung_flur
+      name: Bewegung
+    - entity: alarm_control_panel.alarm
+      name: Alarmanlage
+- id: og
+  name: Obergeschoss
+  icon: mdi:home-floor-1
+  sections:
+  - id: schlafzimmer
+    title: Schlafzimmer
+    icon: mdi:bed-outline
+    items:
+    - entity: light.schlafzimmer
+      name: Licht
+    - entity: light.leselicht
+      name: Leselicht
+    - type: rollo
+      name: Rollo
+      up: script.rollo_schlafzimmer_auf
+      half: script.rollo_schlafzimmer_halb
+      down: script.rollo_schlafzimmer_zu
+    - entity: climate.schlafzimmer
+      name: Heizung
+    - entity: binary_sensor.fenster_schlafzimmer
+      name: Fenster
+  - id: kinderzimmer
+    title: Kinderzimmer
+    icon: mdi:teddy-bear
+    items:
+    - entity: light.kinderzimmer
+      name: Licht
+    - entity: climate.kinderzimmer
+      name: Heizung
+  - id: bad
+    title: Bad
+    icon: mdi:shower
+    temp: climate.bad
+    items:
+    - entity: light.bad
+      name: Licht
+    - entity: climate.bad
+      name: Heizung
+    - entity: binary_sensor.fenster_bad
+      name: Fenster
+    - entity: sensor.feuchte_bad
+      name: Luftfeuchte
+- id: aussen
+  name: Außen
+  icon: mdi:tree-outline
+  sections:
+  - id: garten
+    title: Garten & Garage
+    icon: mdi:flower-outline
+    temp: sensor.temp_aussen
+    items:
+    - entity: light.terrasse
+      name: Terrasse
+    - entity: light.garten
+      name: Garten
+    - entity: cover.garage
+      name: Garagentor
+    - entity: binary_sensor.terrassentuer
+      name: Terrassentür
+    - entity: sensor.temp_aussen
+      name: Außen
+    - entity: input_select.pool_modus
+      name: Pool-Pumpe
+- id: energie
+  name: Energie
+  icon: mdi:lightning-bolt-outline
+  rooms: false
+  sections:
+  - id: e-jetzt
+    title: Jetzt
+    icon: mdi:flash-outline
+    items:
+    - entity: sensor.pv_leistung
+      name: PV
+      icon: mdi:solar-power-variant
+    - entity: sensor.hausverbrauch
+      name: Haus
+      icon: mdi:home-lightning-bolt-outline
+    - entity: sensor.netzleistung
+      name: Netz
+      icon: mdi:transmission-tower
+    - entity: sensor.akku_ladestand
+      name: Akku
+    - entity: sensor.akku_leistung
+      name: Akku lädt
+      icon: mdi:battery-charging
+  - id: e-heute
+    title: Heute
+    icon: mdi:calendar-today
+    items:
+    - entity: sensor.pv_heute
+      name: PV heute
+      icon: mdi:solar-power-variant
+    - entity: sensor.netzbezug_heute
+      name: Netzbezug
+      icon: mdi:transmission-tower-import
+    - entity: sensor.einspeisung_heute
+      name: Einspeisung
+      icon: mdi:transmission-tower-export
+- id: sicherheit
+  name: Sicherheit
+  icon: mdi:shield-home-outline
+  rooms: false
+  sections:
+  - id: s-auf
+    title: Türen & Fenster
+    icon: mdi:door
+    items:
+    - binary_sensor.haustuer
+    - binary_sensor.terrassentuer
+    - entity: binary_sensor.fenster_bad
+      name: Fenster Bad
+    - entity: binary_sensor.fenster_schlafzimmer
+      name: Fenster Schlafzimmer
+    - entity: cover.garage
+      name: Garagentor
+  - id: s-rauch
+    title: Rauch- & CO-Melder
+    icon: mdi:smoke-detector-variant
+    items:
+    - entity: binary_sensor.rauch_flur
+      name: Flur
+    - entity: binary_sensor.rauch_schlafzimmer
+      name: Schlafzimmer
+    - entity: binary_sensor.co_keller
+      name: CO Keller
+demo_states:
+  weather.zuhause:
+    state: partlycloudy
+    attributes:
+      temperature: 14
+      humidity: 62
+      wind_speed: 11
+      wind_speed_unit: km/h
+      friendly_name: Zuhause
+  person.alex:
+    state: home
+    attributes:
+      friendly_name: Alex
+  person.sam:
+    state: home
+    attributes:
+      friendly_name: Sam
+  person.mia:
+    state: not_home
+    attributes:
+      friendly_name: Mia
+  light.wohnzimmer_decke:
+    state: 'on'
+    attributes:
+      supported_color_modes:
+      - brightness
+      brightness: 200
+      friendly_name: Wohnzimmer Decke
+  light.stehlampe:
+    state: 'on'
+    attributes:
+      supported_color_modes:
+      - brightness
+      brightness: 120
+      rgb_color:
+      - 255
+      - 160
+      - 90
+      friendly_name: Stehlampe
+  light.lichterkette:
+    state: 'on'
+    attributes:
+      supported_color_modes:
+      - brightness
+      brightness: 90
+      friendly_name: Lichterkette
+  light.esstisch:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - brightness
+      friendly_name: Esstisch
+  light.kueche:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - onoff
+      friendly_name: Kueche
+  light.flur:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - onoff
+      friendly_name: Flur
+  light.schlafzimmer:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - brightness
+      friendly_name: Schlafzimmer
+  light.leselicht:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - brightness
+      friendly_name: Leselicht
+  light.kinderzimmer:
+    state: 'on'
+    attributes:
+      supported_color_modes:
+      - brightness
+      brightness: 60
+      rgb_color:
+      - 120
+      - 140
+      - 255
+      friendly_name: Kinderzimmer
+  light.bad:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - onoff
+      friendly_name: Bad
+  light.terrasse:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - onoff
+      friendly_name: Terrasse
+  light.garten:
+    state: 'off'
+    attributes:
+      supported_color_modes:
+      - brightness
+      friendly_name: Garten
+  climate.wohnzimmer:
+    state: heat
+    attributes:
+      current_temperature: 21.4
+      temperature: 22
+      hvac_action: heating
+      min_temp: 5
+      max_temp: 30
+      target_temp_step: 0.5
+      friendly_name: Wohnzimmer
+  climate.bad:
+    state: heat
+    attributes:
+      current_temperature: 22.8
+      temperature: 23
+      hvac_action: idle
+      min_temp: 5
+      max_temp: 30
+      target_temp_step: 0.5
+      friendly_name: Bad
+  climate.schlafzimmer:
+    state: heat
+    attributes:
+      current_temperature: 18.6
+      temperature: 18
+      hvac_action: idle
+      min_temp: 5
+      max_temp: 30
+      target_temp_step: 0.5
+      friendly_name: Schlafzimmer
+  climate.kinderzimmer:
+    state: heat
+    attributes:
+      current_temperature: 20.1
+      temperature: 21
+      hvac_action: heating
+      min_temp: 5
+      max_temp: 30
+      target_temp_step: 0.5
+      friendly_name: Kinderzimmer
+  media_player.wohnzimmer:
+    state: playing
+    attributes:
+      media_title: Golden Hour
+      media_artist: Demo Ensemble
+      entity_picture: data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'
+        viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop
+        offset='0' stop-color='%23ff9a5a'/><stop offset='.55' stop-color='%23c2448a'/><stop
+        offset='1' stop-color='%23382a7a'/></linearGradient></defs><rect width='100'
+        height='100' fill='url(%23g)'/><circle cx='68' cy='34' r='16' fill='%23ffd27a'
+        opacity='.9'/><path d='M0 78 Q30 60 55 74 T100 70 V100 H0Z' fill='%23201a40'
+        opacity='.75'/></svg>
+      volume_level: 0.32
+      supported_features: 152509
+      device_class: speaker
+      friendly_name: Wohnzimmer
+  media_player.fernseher:
+    state: 'off'
+    attributes:
+      device_class: tv
+      supported_features: 21437
+      friendly_name: Fernseher
+  script.rollo_wohnzimmer_auf: 'off'
+  script.rollo_wohnzimmer_halb: 'off'
+  script.rollo_wohnzimmer_zu: 'off'
+  script.rollo_schlafzimmer_auf: 'off'
+  script.rollo_schlafzimmer_halb: 'off'
+  script.rollo_schlafzimmer_zu: 'off'
+  script.alle_rollos_auf: 'off'
+  script.alle_rollos_zu: 'off'
+  scene.filmabend:
+    state: '2026-12-01T20:00:00'
+    attributes:
+      friendly_name: Filmabend
+  scene.abendessen:
+    state: '2026-12-01T19:00:00'
+    attributes:
+      friendly_name: Abendessen
+  switch.kaffeemaschine:
+    state: 'on'
+    attributes:
+      friendly_name: Kaffeemaschine
+  switch.weihnachtsbaum:
+    state: 'on'
+    attributes:
+      friendly_name: Weihnachtsbaum
+  input_boolean.spuelmaschine_laeuft:
+    state: 'on'
+    since_min: 47
+    attributes:
+      friendly_name: Spuelmaschine Laeuft
+  input_boolean.spuelmaschine_fertig:
+    state: 'off'
+    attributes:
+      friendly_name: Spuelmaschine Fertig
+  sensor.spuelmaschine_leistung:
+    state: '1840'
+    attributes:
+      unit_of_measurement: W
+      device_class: power
+      friendly_name: Spuelmaschine Leistung
+  input_boolean.waschmaschine_laeuft:
+    state: 'off'
+    attributes:
+      friendly_name: Waschmaschine Laeuft
+  input_boolean.waschmaschine_fertig:
+    state: 'on'
+    since_min: 26
+    attributes:
+      friendly_name: Waschmaschine Fertig
+  input_boolean.post:
+    state: 'on'
+    since_min: 95
+    attributes:
+      friendly_name: Post
+  binary_sensor.haustuer:
+    state: 'off'
+    attributes:
+      device_class: door
+      friendly_name: Haustuer
+  binary_sensor.terrassentuer:
+    state: 'off'
+    attributes:
+      device_class: door
+      friendly_name: Terrassentuer
+  binary_sensor.fenster_bad:
+    state: 'on'
+    since_min: 18
+    attributes:
+      device_class: window
+      friendly_name: Fenster Bad
+  binary_sensor.fenster_schlafzimmer:
+    state: 'off'
+    attributes:
+      device_class: window
+      friendly_name: Fenster Schlafzimmer
+  binary_sensor.bewegung_flur:
+    state: 'off'
+    attributes:
+      device_class: motion
+      friendly_name: Bewegung Flur
+  binary_sensor.rauch_flur:
+    state: 'off'
+    attributes:
+      device_class: smoke
+      friendly_name: Rauch Flur
+  binary_sensor.rauch_schlafzimmer:
+    state: 'off'
+    attributes:
+      device_class: smoke
+      friendly_name: Rauch Schlafzimmer
+  binary_sensor.co_keller:
+    state: 'off'
+    attributes:
+      device_class: carbon_monoxide
+      friendly_name: Co Keller
+  cover.garage:
+    state: closed
+    attributes:
+      device_class: garage
+      supported_features: 11
+      friendly_name: Garage
+  alarm_control_panel.alarm:
+    state: disarmed
+    attributes:
+      friendly_name: Alarm
+  sensor.temp_aussen:
+    state: '13.6'
+    attributes:
+      unit_of_measurement: "°C"
+      device_class: temperature
+      friendly_name: Temp Aussen
+  sensor.feuchte_bad:
+    state: '64'
+    attributes:
+      unit_of_measurement: "%"
+      device_class: humidity
+      friendly_name: Feuchte Bad
+  sensor.pv_leistung:
+    state: '3420'
+    attributes:
+      unit_of_measurement: W
+      device_class: power
+      friendly_name: Pv Leistung
+  sensor.pv_heute:
+    state: '12.8'
+    attributes:
+      unit_of_measurement: kWh
+      device_class: energy
+      friendly_name: Pv Heute
+  sensor.hausverbrauch:
+    state: '1260'
+    attributes:
+      unit_of_measurement: W
+      device_class: power
+      friendly_name: Hausverbrauch
+  sensor.netzleistung:
+    state: "-1180"
+    attributes:
+      unit_of_measurement: W
+      device_class: power
+      friendly_name: Netzleistung
+  sensor.netzbezug_heute:
+    state: '2.1'
+    attributes:
+      unit_of_measurement: kWh
+      device_class: energy
+      friendly_name: Netzbezug Heute
+  sensor.einspeisung_heute:
+    state: '5.4'
+    attributes:
+      unit_of_measurement: kWh
+      device_class: energy
+      friendly_name: Einspeisung Heute
+  sensor.akku_ladestand:
+    state: '78'
+    attributes:
+      unit_of_measurement: "%"
+      device_class: battery
+      friendly_name: Akku Ladestand
+  sensor.akku_leistung:
+    state: '980'
+    attributes:
+      unit_of_measurement: W
+      device_class: power
+      friendly_name: Akku Leistung
+  input_select.pool_modus:
+    state: Automatik
+    attributes:
+      options:
+      - Aus
+      - Automatik
+      - Dauerbetrieb
+      friendly_name: Pool Modus

@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -872,11 +872,14 @@ class GlasDashboardCard extends HTMLElement {
     this.config = config;
     this.built = false;
     this.dcMap = null;
-    if (this._hass) this.build();
+    this._demo = null;
+    if (this._real) { this.hass = this._real; }
   }
 
-  set hass(h) {
+  set hass(real) {
     const first = !this._hass;
+    this._real = real;
+    const h = this.config && this.config.demo_states ? this.demoHass(real) : real;
     this._hass = h;
     LOCALE = (h.locale && h.locale.language) || 'de-DE';
     if (!this.config) return;
@@ -884,6 +887,60 @@ class GlasDashboardCard extends HTMLElement {
     this.updateAll();
   }
   get hass() { return this._hass; }
+
+  // --- Demo-Modus: erfundene Zustände aus "demo_states", Aktionen wirken nur lokal ----------
+  demoHass(real) {
+    if (!this._demo) {
+      const now = Date.now(); const states = {};
+      for (const [id, v] of Object.entries(this.config.demo_states)) {
+        const o = v !== null && typeof v === 'object' ? v : { state: v };
+        const t = new Date(now - (o.since_min ?? 7) * 60000).toISOString();
+        states[id] = { entity_id: id, state: String(o.state), attributes: { ...(o.attributes || {}) }, last_changed: t, last_updated: t, context: {} };
+      }
+      this._demo = { states };
+    }
+    return {
+      states: this._demo.states, locale: real.locale, language: real.language, themes: real.themes, connection: real.connection,
+      user: { name: this.config.name || 'Demo' }, config: real.config,
+      callService: async (d, s, data) => this.demoCall(d, s, data || {}),
+      callWS: async (m) => (m.type === 'call_service' && m.service === 'get_forecasts' ? this.demoForecast(m) : real.callWS(m)),
+    };
+  }
+
+  demoCall(domain, service, data) {
+    const S = this._demo.states;
+    for (const id of [].concat(data.entity_id || [])) {
+      const old = S[id]; if (!old) continue;
+      const n = { ...old, attributes: { ...old.attributes }, last_changed: new Date().toISOString() };
+      const d = domainOf(id);
+      const flip = (on) => { n.state = on ? 'on' : 'off'; if (d === 'light') n.attributes.brightness = on ? (n.attributes.brightness || 255) : null; };
+      if (service === 'toggle') flip(old.state !== 'on');
+      else if (service === 'turn_on' && d === 'script') continue;
+      else if (service === 'turn_on') { flip(true); if (data.brightness_pct) n.attributes.brightness = Math.round(data.brightness_pct * 2.55); }
+      else if (service === 'turn_off') flip(false);
+      else if (service === 'set_temperature') n.attributes.temperature = data.temperature;
+      else if (service === 'media_play_pause') n.state = old.state === 'playing' ? 'paused' : 'playing';
+      else if (service === 'media_pause') n.state = 'paused';
+      else if (service === 'volume_set') n.attributes.volume_level = data.volume_level;
+      else if (service === 'open_cover') n.state = 'open';
+      else if (service === 'close_cover') n.state = 'closed';
+      else if (service === 'select_option') n.state = data.option;
+      else continue;
+      S[id] = n;
+    }
+    this.updateAll();
+  }
+
+  demoForecast(m) {
+    const id = m.target.entity_id; const s = this._demo.states[id];
+    const t0 = s ? Number(s.attributes.temperature) || 10 : 10;
+    const conds = ['partlycloudy', 'sunny', 'cloudy', 'rainy', 'partlycloudy', 'sunny'];
+    const now = new Date(); now.setMinutes(0, 0, 0);
+    const forecast = m.service_data.type === 'hourly'
+      ? Array.from({ length: 10 }, (_, i) => ({ datetime: new Date(now.getTime() + (i + 1) * 3600000).toISOString(), temperature: Math.round(t0 + 2 * Math.sin(i / 3)), condition: i < 4 ? 'partlycloudy' : 'cloudy' }))
+      : Array.from({ length: 6 }, (_, i) => ({ datetime: new Date(now.getTime() + i * 86400000).toISOString(), temperature: Math.round(t0 + 3 - (i % 3) * 2), templow: Math.round(t0 - 4 - (i % 2) * 2), condition: conds[i] }));
+    return { response: { [id]: { forecast } } };
+  }
   getCardSize() { return 20; }
 
   connectedCallback() {
@@ -1228,7 +1285,12 @@ class GlasDashboardCard extends HTMLElement {
   }
 
   shortName(id) {
-    for (const { it } of this.allItems()) if (it.entity === id && it.name) return it.name;
+    // Allgemeine Namen wie "Licht" oder "Heizung" bekommen den Raum dazu
+    const GENERIC = /^(licht|heizung|fenster|rollo|tür|lampe|deckenlicht|steckdose|strom|lautsprecher|fernseher|bewegung|temperatur|luftfeuchte)$/i;
+    for (const { it, sec } of this.allItems()) {
+      if (it.entity !== id || !it.name) continue;
+      return GENERIC.test(it.name) && sec.title ? `${it.name} ${sec.title}` : it.name;
+    }
     return nameOf(this.st(id), id);
   }
 
@@ -1274,7 +1336,8 @@ class GlasDashboardCard extends HTMLElement {
       const gw = powerW(this.st(e.grid));
       grid.v.textContent = gw === null ? '–' : fmtPower(Math.abs(gw));
       const imp = num(this.st(e.grid_import_today)); const exp = num(this.st(e.grid_export_today));
-      grid.s.textContent = `${gw === null ? '' : gw >= 0 ? 'Bezug' : 'Einspeisung'}${imp !== null ? ` · heute ${fmtNum(imp, 1)} kWh` : ''}${exp ? ` / ↑ ${fmtNum(exp, 1)}` : ''}`;
+      const today = imp !== null || exp !== null ? ` · heute ↓ ${fmtNum(imp ?? 0, 1)}${exp ? ` ↑ ${fmtNum(exp, 1)}` : ''} kWh` : '';
+      grid.s.textContent = `${gw === null ? '' : gw >= 0 ? 'Bezug' : 'Einspeisung'}${today}`;
       const soc = num(this.st(e.battery_soc));
       bat.v.textContent = soc === null ? '–' : `${fmtNum(soc, 0)} %`;
       ring.style.setProperty('--p', soc ?? 0);

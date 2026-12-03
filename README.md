@@ -4,6 +4,19 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
 
 *A complete Home Assistant dashboard in a frosted-glass style, light and dark, German UI, as a single card without dependencies.*
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/hell.jpg" alt="Übersicht hell"><br><sub>Übersicht, hell</sub></td>
+    <td width="50%"><img src="docs/dunkel.jpg" alt="Übersicht dunkel"><br><sub>Übersicht, dunkel</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/eg.jpg" alt="Etagenseite"><br><sub>Etagenseite mit Licht, Rollo, Heizung, Medien, Szenen und Haushaltsgeräten</sub></td>
+    <td align="center"><img src="docs/handy.jpg" alt="Handy" width="60%"><br><sub>Auf dem Handy</sub></td>
+  </tr>
+</table>
+
+<sub>Die Bilder zeigen den Demo-Modus mit einem erfundenen Haus.</sub>
+
 ## Was drin ist
 
 - **Übersicht**
@@ -113,6 +126,19 @@ Sonderformen:
 ```
 
 Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
+
+## Demo-Modus
+
+Mit `demo_states` zeigt die Karte erfundene Zustände statt der echten. Schalten wirkt dann nur im Browser. So lässt sich das Dashboard ausprobieren oder für Screenshots vorführen, ohne echte Daten zu zeigen. Eine vollständige Demo mit erfundenem Haus steht in [`demo/demo.yaml`](demo/demo.yaml). Den Inhalt als Karte in eine Panel-Ansicht einfügen.
+
+```yaml
+demo_states:
+  light.wohnzimmer: { state: "on", attributes: { brightness: 200, supported_color_modes: [brightness] } }
+  binary_sensor.fenster_bad: { state: "on", since_min: 18, attributes: { device_class: window } }
+  sensor.pv_leistung: { state: "3420", attributes: { unit_of_measurement: W } }
+```
+
+`since_min` legt fest, seit wie vielen Minuten der Zustand besteht. Die Wettervorhersage wird im Demo-Modus erzeugt.
 
 ## Lizenz
 
