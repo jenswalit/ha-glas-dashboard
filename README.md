@@ -41,10 +41,10 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
 
 ## Installation
 
-### Mit HACS
+### Über den Marketplace
 
-1. HACS → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/jenswalit/ha-glas-dashboard`, Typ **Dashboard**.
-2. „Glas Dashboard“ suchen → **Herunterladen**. HACS trägt die Ressource ein.
+1. Marketplace → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/jenswalit/ha-glas-dashboard`, Typ **Dashboard**. (In älteren Home-Assistant-Versionen heißt der Marketplace noch HACS, der Weg ist derselbe.)
+2. „Glas Dashboard“ suchen → **Herunterladen**. Der Marketplace trägt die Ressource ein.
 3. Neues Dashboard anlegen (Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf) → ⋮ → Bearbeiten → ⋮ → **Raw-Konfigurationseditor** → Inhalt von [`beispiel.yaml`](beispiel.yaml) einfügen und die Entitäten anpassen.
 
 ### Von Hand

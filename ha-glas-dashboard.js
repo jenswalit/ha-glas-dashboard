@@ -2,11 +2,11 @@
  * Glas Dashboard für Home Assistant
  * Ein ganzes Dashboard als eine Karte im Glas-Stil, hell und dunkel, deutsche Oberfläche,
  * ohne fremde Pakete. https://github.com/jenswalit/ha-glas-dashboard
- * Installation über HACS (Typ Dashboard) oder von Hand, siehe README.
+ * Installation über den Marketplace (Typ Dashboard) oder von Hand, siehe README.
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.9.0';
+const VERSION = '1.9.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
