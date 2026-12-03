@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.5.4';
+const VERSION = '1.5.5';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -95,7 +95,7 @@ const CSS = `
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 ha-icon, ha-state-icon { --mdc-icon-size: 22px; display:inline-flex; }
 
-.page { position: relative; min-height: calc(100vh - var(--header-height, 56px)); overflow: hidden; color: var(--fg); isolation: isolate;
+.page { position: relative; min-height: calc(100vh - var(--header-height, 56px)); color: var(--fg); isolation: isolate;
   --fg: #2b2118; --fg2: rgba(43,33,24,.62); --fg3: rgba(43,33,24,.40);
   --glass: rgba(255,255,255,.46); --glass-strong: rgba(255,255,255,.68); --edge: rgba(255,255,255,.75); --edge2: rgba(255,255,255,.18);
   --shadow: 0 10px 30px -12px rgba(70,45,20,.28), 0 2px 6px -2px rgba(70,45,20,.12);
@@ -115,7 +115,8 @@ ha-icon, ha-state-icon { --mdc-icon-size: 22px; display:inline-flex; }
 .page.dark.bd-nacht { --bg0:#0d1120; --bg1:#1a2140; --bg2:#271a3a; --bg3:#0f2a30; }
 
 /* Hintergrund und das eine wandernde Licht */
-.sky { position:absolute; inset:0; z-index:-2; background:
+.bg { position:absolute; top:0; left:0; right:0; bottom:0; overflow:hidden; z-index:-2; pointer-events:none; }
+.sky { position:absolute; top:0; left:0; right:0; bottom:0; z-index:-2; background:
   radial-gradient(60% 50% at 12% 8%, var(--bg1), transparent 70%),
   radial-gradient(55% 45% at 92% 18%, var(--bg3), transparent 70%),
   radial-gradient(70% 60% at 70% 100%, var(--bg2), transparent 70%), var(--bg0); }
@@ -127,7 +128,7 @@ ha-icon, ha-state-icon { --mdc-icon-size: 22px; display:inline-flex; }
 .glass { position:relative; background: var(--glass); border-radius: var(--r);
   -webkit-backdrop-filter: blur(24px) saturate(170%); backdrop-filter: blur(24px) saturate(170%);
   box-shadow: var(--shadow), inset 0 1px 0 var(--edge), inset 0 0 0 1px var(--edge2); }
-.glass::before { content:''; position:absolute; inset:0; border-radius: inherit; pointer-events:none;
+.glass::before { content:''; position:absolute; top:0; left:0; right:0; bottom:0; border-radius: inherit; pointer-events:none;
   background: radial-gradient(120% 80% at var(--mx,30%) var(--my,0%), rgba(255,255,255,.28), transparent 55%); opacity:.8; }
 .page.dark .glass::before { background: radial-gradient(120% 80% at var(--mx,30%) var(--my,0%), rgba(255,220,180,.12), transparent 55%); }
 .page.solid .glass { -webkit-backdrop-filter:none; backdrop-filter:none; background: var(--glass-strong); }
@@ -208,9 +209,9 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 
 /* Kapsel-Regler */
 .slider { position:relative; height: 34px; border-radius: 999px; background: var(--well); overflow:hidden; margin-top: 4px; touch-action: none; }
-.slider .fill { position:absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--tint, var(--amber)) 70%, transparent), var(--tint, var(--amber))); border-radius: 999px; transition: width .25s; }
+.slider .fill { position:absolute; top:0; bottom:0; left:0; width: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--tint, var(--amber)) 70%, transparent), var(--tint, var(--amber))); border-radius: 999px; transition: width .25s; }
 .slider.drag .fill { transition: none; }
-.slider .lbl { position:absolute; inset:0; display:flex; align-items:center; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: var(--fg); pointer-events:none; font-variant-numeric: tabular-nums; }
+.slider .lbl { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; align-items:center; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: var(--fg); pointer-events:none; font-variant-numeric: tabular-nums; }
 .slider .lbl ha-icon { --mdc-icon-size: 16px; margin-right: 6px; }
 
 /* Knöpfe in Kacheln */
@@ -234,7 +235,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 
 /* Medien */
 .tile.media { min-height: 168px; overflow:hidden; }
-.media .art { position:absolute; inset:0; border-radius: inherit; background-size: cover; background-position:center; opacity: 0; transition: opacity .6s; filter: saturate(1.2); }
+.media .art { position:absolute; top:0; left:0; right:0; bottom:0; border-radius: inherit; background-size: cover; background-position:center; opacity: 0; transition: opacity .6s; filter: saturate(1.2); }
 .media .art { filter: blur(18px) saturate(1.4); transform: scale(1.2); }
 .media .art.show { opacity: .18; }
 .media .row { position:relative; display:flex; gap: 12px; align-items:center; }
@@ -250,7 +251,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 
 /* Kamera */
 .tile.camera { padding: 0; min-height: 0; aspect-ratio: 16 / 10; overflow:hidden; align-self: start; }
-.camera img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; border-radius: inherit; }
+.camera img { position:absolute; top:0; left:0; right:0; bottom:0; width:100%; height:100%; object-fit:cover; display:block; border-radius: inherit; }
 .camera .cap { position:absolute; left: 10px; bottom: 10px; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 650; }
 
 /* Wetter */
@@ -1152,7 +1153,8 @@ class GlasDashboardCard extends HTMLElement {
     if (hide.length) style.textContent += `@media (max-height: 720px) and (min-width: 700px) { ${hide.map((k) => `.cap.k-${k}`).join(', ')} { display: none !important; } .quiet { display: none; } }`;
     this.pageEl = mk('div', 'page');
     this.pageEl.lang = 'de';
-    this.pageEl.append(mk('div', 'sky'), mk('div', 'sun'));
+    const bg = mk('div', 'bg'); bg.append(mk('div', 'sky'), mk('div', 'sun'));
+    this.pageEl.appendChild(bg);
     const wrap = mk('div', 'wrap');
 
     // Kopf
