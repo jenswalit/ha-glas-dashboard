@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -201,6 +201,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .wrow .wd { color: var(--fg2); font-weight: 600; }
 .wrow.soon .wd { color: var(--amber); font-weight: 800; }
 .tile.waste .name { display:none; }
+.tile.appliance .state, .tile.cover .state { white-space: normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
 .tile.appliance.done .ico { background: var(--green); color:#fff; }
 .tile.appliance.done .state { color: var(--green); font-weight: 650; }
 @keyframes pop { 0% { transform: scale(1);} 40% { transform: scale(1.18);} 100% { transform: scale(1);} }
@@ -617,6 +618,7 @@ class RolloTile extends Tile {
 class CoverTile extends GenericTile {
   constructor(card, item) {
     super(card, item);
+    this.el.classList.add('cover');
     const btns = mk('div', 'btns noprop');
     const b = (icon, svc, label) => {
       const x = mk('button'); x.title = label;
