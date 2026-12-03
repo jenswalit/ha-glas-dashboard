@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -360,6 +360,13 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .bar span { font-size: 10px; color: var(--fg2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar b { font-size: 11px; font-weight: 600; color: var(--fg2); }
 .bar.today b { color: var(--fg); }
+.bar .pair { flex: 1; width: 100%; display: flex; align-items: flex-end; gap: 2px; min-height: 0; }
+.bar .pair i { flex: 1; width: auto; border-radius: 5px 5px 2px 2px; opacity: .75; }
+.bar.today .pair i { opacity: 1; }
+.sh-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--fg2); font-weight: 600; margin-bottom: -6px; }
+.sh-legend:empty { display: none; }
+.sh-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sh-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .foot { text-align:center; color: var(--fg3); font-size: 12px; margin-top: 30px; }
 .pagein > * { animation: rise .7s cubic-bezier(.16,1,.3,1) backwards; }
 .pagein > *:nth-child(2) { animation-delay: .05s; } .pagein > *:nth-child(3) { animation-delay: .1s; } .pagein > *:nth-child(4) { animation-delay: .15s; } .pagein > *:nth-child(n+5) { animation-delay: .2s; }
@@ -601,6 +608,12 @@ class Slider {
 }
 
 class SensorTile extends GenericTile {
+  tap() {
+    const kind = this.item.sheet;
+    const e = this.card.config.overview && this.card.config.overview.energy;
+    if (kind && e) this.card.energySheet(kind, e, this.id);
+    else this.card.moreInfo(this.id);
+  }
   render(s) {
     super.render(s);
     const n = num(s);
@@ -1549,6 +1562,142 @@ class GlasDashboardCard extends HTMLElement {
     }).catch(() => { runs.textContent = ''; });
   }
 
+  // --- Energiefenster: Sonne, Haus, Netz, Akku aus den Energie-Einstellungen von HA ---------
+  async energyPrefs() {
+    if (this._eprefs) return this._eprefs;
+    const real = this._real || this._hass;
+    const p = await real.callWS({ type: 'energy/get_prefs' });
+    const o = { solar: [], gridIn: [], gridOut: [], batIn: [], batOut: [] };
+    for (const src of (p && p.energy_sources) || []) {
+      if (src.type === 'solar' && src.stat_energy_from) o.solar.push(src.stat_energy_from);
+      if (src.type === 'grid') {
+        if (src.stat_energy_from) o.gridIn.push(src.stat_energy_from);
+        if (src.stat_energy_to) o.gridOut.push(src.stat_energy_to);
+        for (const f of src.flow_from || []) if (f.stat_energy_from) o.gridIn.push(f.stat_energy_from);
+        for (const f of src.flow_to || []) if (f.stat_energy_to) o.gridOut.push(f.stat_energy_to);
+      }
+      if (src.type === 'battery') {
+        if (src.stat_energy_from) o.batOut.push(src.stat_energy_from);
+        if (src.stat_energy_to) o.batIn.push(src.stat_energy_to);
+      }
+    }
+    for (const k of Object.keys(o)) o[k] = [...new Set(o[k])]; // derselbe Zähler kann alt und neu eingetragen sein
+    this._eprefs = o;
+    return o;
+  }
+
+  energySheet(kind, e, entity) {
+    this.closeSheet();
+    const real = this._real || this._hass;
+    const KIND = {
+      pv: { name: 'Sonne', icon: 'mdi:solar-power-variant', tint: 'var(--amber)', ent: e.pv },
+      home: { name: 'Haus', icon: 'mdi:home-lightning-bolt-outline', tint: 'var(--violet)', ent: e.home },
+      grid: { name: 'Netz', icon: 'mdi:transmission-tower', tint: 'var(--blue)', ent: e.grid },
+      bat: { name: 'Akku', icon: 'mdi:battery-high', tint: 'var(--green)', ent: e.battery_soc },
+    }[kind];
+    if (!KIND) return this.moreInfo(entity);
+    const bg = mk('div', 'sheet-bg'); const box = mk('div', 'sheet'); bg.appendChild(box);
+    bg.addEventListener('click', (ev) => { if (ev.target === bg) this.closeSheet(); });
+    this._escKey = (ev) => { if (ev.key === 'Escape') this.closeSheet(); };
+    window.addEventListener('keydown', this._escKey);
+    const head = mk('div', 'sh-head');
+    const ic = mk('div', 'ico'); ic.style.background = KIND.tint; const i = mk('ha-icon'); i.setAttribute('icon', KIND.icon); ic.appendChild(i);
+    const close = mk('button', 'roundbtn'); const ci = mk('ha-icon'); ci.setAttribute('icon', 'mdi:close'); close.appendChild(ci);
+    close.addEventListener('click', () => this.closeSheet());
+    const ttl = mk('div', 'sh-title'); const tsub = mk('div', 'sh-sub'); ttl.append(mk('div', 'sh-name', KIND.name), tsub);
+    head.append(ic, ttl, close);
+    const grid = mk('div', 'estats');
+    const stat = (label, icon) => {
+      const x = mk('div', 'estat'); const k = mk('div', 'k'); const kk = mk('ha-icon'); kk.setAttribute('icon', icon); k.append(kk, label);
+      const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(k, v, sub); grid.appendChild(x); return { v, s: sub };
+    };
+    const sNow = stat('Jetzt', 'mdi:flash-outline');
+    const sDay = stat('Heute', 'mdi:calendar-today');
+    const sWeek = stat('7 Tage', 'mdi:calendar-week');
+    const sMonth = stat('30 Tage', 'mdi:calendar-month');
+    const info = mk('div', 'sh-runs');
+    const chartT = mk('div', 'sh-ct', 'Pro Tag (kWh)');
+    const legend = mk('div', 'sh-legend');
+    const chart = mk('div', 'bars');
+    const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
+    more.addEventListener('click', () => { this.closeSheet(); this.moreInfo(entity || KIND.ent); });
+    box.append(head, grid, info, chartT, legend, chart, more);
+    this.pageEl.appendChild(bg);
+    const live = () => {
+      const w = powerW(this.st(KIND.ent));
+      if (kind === 'bat') {
+        const soc = num(this.st(e.battery_soc)); const bw = powerW(this.st(e.battery_power));
+        sNow.v.textContent = soc === null ? '–' : `${fmtNum(soc, 0)} %`;
+        sNow.s.textContent = bw === null ? '' : Math.abs(bw) < 20 ? 'Ruhe' : bw > 0 ? `lädt ${fmtPower(bw)}` : `entlädt ${fmtPower(-bw)}`;
+      } else if (kind === 'grid') {
+        sNow.v.textContent = w === null ? '–' : fmtPower(Math.abs(w)); sNow.s.textContent = w === null ? '' : w >= 0 ? 'Bezug' : 'Einspeisung';
+      } else { sNow.v.textContent = fmtPower(w); sNow.s.textContent = ''; }
+      tsub.textContent = `Stand ${new Date().toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}`;
+    };
+    this.sheet = { el: bg, update: live };
+    live();
+    const fmtK = (v) => (v === null || v === undefined ? '–' : `${fmtNum(v, v >= 100 ? 0 : 1)} kWh`);
+    this.energyPrefs().then(async (pf) => {
+      // Reihen je Art: Liste von [Bezeichnung, Farbe, [[statistic_id, Vorzeichen], …]]
+      const S = {
+        pv: [['Erzeugt', 'var(--amber)', pf.solar.map((x) => [x, 1])]],
+        grid: [['Bezug', 'var(--blue)', pf.gridIn.map((x) => [x, 1])], ['Einspeisung', 'var(--green)', pf.gridOut.map((x) => [x, 1])]],
+        bat: [['Geladen', 'var(--green)', pf.batIn.map((x) => [x, 1])], ['Entladen', 'var(--amber)', pf.batOut.map((x) => [x, 1])]],
+        home: [['Verbrauch', 'var(--violet)', [...pf.solar.map((x) => [x, 1]), ...pf.gridIn.map((x) => [x, 1]), ...pf.batOut.map((x) => [x, 1]), ...pf.gridOut.map((x) => [x, -1]), ...pf.batIn.map((x) => [x, -1])]]],
+      }[kind].filter((r) => r[2].length);
+      if (!S.length) { info.textContent = 'In den Energie-Einstellungen von HA ist dafür kein Zähler hinterlegt.'; return; }
+      const ids = [...new Set(S.flatMap((r) => r[2].map((x) => x[0])))];
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      const [d, f] = await Promise.all([
+        real.callWS({ type: 'recorder/statistics_during_period', start_time: new Date(midnight.getTime() - 30 * 86400000).toISOString(), end_time: midnight.toISOString(), period: 'day', types: ['change'], statistic_ids: ids, units: { energy: 'kWh' } }),
+        real.callWS({ type: 'recorder/statistics_during_period', start_time: midnight.toISOString(), period: '5minute', types: ['change'], statistic_ids: ids, units: { energy: 'kWh' } }),
+      ]);
+      if (!this.sheet || this.sheet.el !== bg) return;
+      const key = (t) => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
+      const todayKey = key(midnight);
+      const series = S.map(([label, color, parts]) => {
+        const by = {};
+        for (const [id, sign] of parts) {
+          for (const x of (d && d[id]) || []) { if (x.start >= midnight.getTime()) continue; const k = key(x.start); by[k] = (by[k] || 0) + sign * (x.change || 0); }
+          for (const x of (f && f[id]) || []) by[todayKey] = (by[todayKey] || 0) + sign * (x.change || 0);
+        }
+        const sum = (n) => { let t = 0; for (let i = 0; i < n; i++) t += by[key(midnight.getTime() - i * 86400000)] || 0; return t; };
+        return { label, color, by, day: by[todayKey] || 0, w: sum(7), m: sum(30) };
+      });
+      const show = (box, field, n) => {
+        if (series.length === 1) { box.v.textContent = fmtK(series[0][field]); box.s.textContent = n ? `Ø ${fmtNum(series[0][field] / n, 1)} kWh/Tag` : ''; }
+        else if (kind === 'grid') { box.v.textContent = `↓ ${fmtK(series[0][field])}`; box.s.textContent = `Bezug · Einspeisung ↑ ${fmtK(series[1][field])}`; }
+        else { box.v.textContent = fmtK(series[0][field]); box.s.textContent = `${series[0].label.toLowerCase()} · ${series[1].label.toLowerCase()} ${fmtK(series[1][field])}`; }
+      };
+      show(sDay, 'day', 0); show(sWeek, 'w', 7); show(sMonth, 'm', 30);
+      // Zusatzinfo
+      info.innerHTML = '';
+      const line = (b, t) => { const l = mk('div', 'sh-run'); l.append(mk('b', null, b), mk('span', null, t)); info.appendChild(l); };
+      if (kind === 'pv') {
+        const best = Object.entries(series[0].by).sort((a, b) => b[1] - a[1])[0];
+        if (best) { const [y, mo, da] = best[0].split('-').map(Number); line('Bester Tag', `${new Date(y, mo, da).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'numeric' })} · ${fmtK(best[1])} (30 Tage)`); }
+      }
+      if (kind === 'grid' && series.length === 2) line('Saldo 30 Tage', `${fmtK(series[0].m - series[1].m)} mehr bezogen als eingespeist`);
+      if (kind === 'bat' && series.length === 2 && series[0].m > 0) line('Wirkungsgrad', `${fmtNum((series[1].m / series[0].m) * 100, 0)} % (entladen / geladen, 30 Tage)`);
+      if (kind === 'home') line('Berechnung', 'Sonne + Netzbezug + Akku entladen − Einspeisung − Akku geladen');
+      // Legende und Balken (14 Tage)
+      legend.innerHTML = '';
+      if (series.length > 1) for (const sr of series) { const l = mk('span'); const dot = mk('i'); dot.style.background = sr.color; l.append(dot, sr.label); legend.appendChild(l); }
+      const days = Array.from({ length: 14 }, (_, i) => new Date(midnight.getTime() - (13 - i) * 86400000));
+      const max = Math.max(0.1, ...days.flatMap((dd) => series.map((sr) => sr.by[key(dd)] || 0)));
+      chart.innerHTML = '';
+      days.forEach((dd, i) => {
+        const b = mk('div', `bar${i === 13 ? ' today' : ''}`);
+        const top = series.length === 1 ? (series[0].by[key(dd)] || 0) : null;
+        b.appendChild(mk('span', null, top !== null && top >= 0.05 ? fmtNum(top, top >= 10 ? 0 : 1) : ''));
+        const pair = mk('div', 'pair');
+        for (const sr of series) { const v = Math.max(0, sr.by[key(dd)] || 0); const x = mk('i'); x.style.height = `${Math.max(v > 0 ? 3 : 1, (v / max) * 100)}%`; x.style.background = sr.color; x.title = `${sr.label}: ${fmtNum(v, 2)} kWh`; pair.appendChild(x); }
+        b.append(pair, mk('b', null, i === 13 ? 'heute' : dd.toLocaleDateString(LOCALE, { weekday: 'short' }).slice(0, 2)));
+        chart.appendChild(b);
+      });
+    }).catch(() => { info.textContent = 'Statistik nicht verfügbar.'; });
+  }
+
   // Kompakte Ansicht: der obere Teil der Übersicht füllt genau die Bildschirmhöhe,
   // die Abstände verteilen sich, die Raumliste beginnt erst unterhalb.
   fitTop() {
@@ -1664,7 +1813,7 @@ class GlasDashboardCard extends HTMLElement {
       const x = mk('div', `estat ${cls}`);
       const k = mk('div', 'k'); const ic = mk('ha-icon'); ic.setAttribute('icon', icon); k.append(ic, label);
       const v = mk('div', 'v'); const s = mk('div', 's');
-      x.append(k, v, s); x.addEventListener('click', () => this.moreInfo(ent));
+      x.append(k, v, s); x.addEventListener('click', () => this.energySheet(cls, e));
       g.appendChild(x); return { x, v, s, k };
     };
     const pv = stat('pv', 'mdi:solar-power-variant', 'Sonne', e.pv);

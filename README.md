@@ -141,6 +141,10 @@ Sind `power` oder `energy` gesetzt, öffnet ein Tippen auf die Kachel ein Verbra
 
 Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
 
+## Energiefenster
+
+Ein Tipp auf Sonne, Haus, Netz oder Akku in „Energie jetzt“ öffnet ein Fenster mit den Werten jetzt, heute, 7 und 30 Tage und einem Balkendiagramm über 14 Tage. Netz zeigt Bezug und Einspeisung, Akku zeigt geladen, entladen und den Wirkungsgrad. Haus wird wie im Energie-Dashboard von HA berechnet: Sonne + Netzbezug + Akku entladen − Einspeisung − Akku geladen. Welche Zähler gelten, liest die Karte aus den Energie-Einstellungen von HA. Sensor-Kacheln öffnen dasselbe Fenster mit `sheet: pv | home | grid | bat`.
+
 ## Demo-Modus
 
 Mit `demo_states` zeigt die Karte erfundene Zustände statt der echten. Schalten wirkt dann nur im Browser. So lässt sich das Dashboard ausprobieren oder für Screenshots vorführen, ohne echte Daten zu zeigen. Eine vollständige Demo mit erfundenem Haus steht in [`demo/demo.yaml`](demo/demo.yaml). Den Inhalt als Karte in eine Panel-Ansicht einfügen.
