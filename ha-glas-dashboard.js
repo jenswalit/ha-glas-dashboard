@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -372,6 +372,8 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
   .weather .big { font-size: 38px; }
   .ov { grid-template-columns: minmax(0,5fr) minmax(0,7fr); }
   .ov .col:last-child { order: 0; }
+  .ov .c-climate, .ov .c-rollo { display: none; }
+  .weather .days { display: none; }
   .estats { grid-template-columns: repeat(4, 1fr); gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .sun { animation: none; } .pagein > *, .cap { animation: none !important; } .tile { transition: none; } }
@@ -910,8 +912,12 @@ class WasteTile extends Tile {
     const st = this.list.map((x) => this.hass.states[x.entity]);
     if (this.lastSt && st.every((x, i) => x === this.lastSt[i]) && this.day === new Date().getDate()) return;
     this.lastSt = st; this.day = new Date().getDate();
+    const maxD = this.item.show_days;
     const rows = this.list.map((x, i) => ({ ...x, s: st[i], d: wasteDays(st[i]) }))
+      .filter((r) => maxD == null || (r.d !== null && r.d <= maxD))
       .sort((a, b) => (a.d ?? 999) - (b.d ?? 999));
+    this.el.style.display = rows.length || this.item.hide_empty === false ? '' : 'none';
+    if (!rows.length && this.item.hide_empty === false) { this.rows.innerHTML = ''; this.rows.appendChild(mk('div', 'wrow', 'Keine Abholung in Sicht')); }
     this.rows.innerHTML = '';
     for (const r of rows) {
       const name = r.name || nameOf(r.s, r.entity);
@@ -1585,7 +1591,8 @@ class GlasDashboardCard extends HTMLElement {
     const heating = ids.filter((id) => domainOf(id) === 'climate' && H.states[id] && H.states[id].attributes.hvac_action === 'heating');
     if (heating.length) caps.push({ key: 'heat', tone: 'var(--heat)', icon: 'mdi:fire', t1: `${heating.length} ${heating.length === 1 ? 'Heizung heizt' : 'Heizungen heizen'}`, t2: heating.map((x) => this.shortName(x)).join(', '), tap: () => this.moreInfo(heating[0]) });
     // Müll heute oder morgen
-    const wasteItems = [...all, ...((this.config.overview && this.config.overview.glance) || [])].filter((x) => x.type === 'waste');
+    const glanceWaste = ((this.config.overview && this.config.overview.glance) || []).filter((x) => x.type === 'waste');
+    const wasteItems = glanceWaste.some((x) => x.show_days != null) ? [] : [...all, ...glanceWaste].filter((x) => x.type === 'waste');
     const seen = new Set(); const due = [];
     for (const w of wasteItems) for (const x of w.entities || []) {
       const e = typeof x === 'string' ? { entity: x } : x;

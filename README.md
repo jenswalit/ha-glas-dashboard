@@ -83,6 +83,8 @@ views:
 | `glance_title` | eigene Überschrift dafür |
 | `notices` | eigene Kapseln, siehe unten |
 
+Auf flachen Bildschirmen bis 720 px Höhe (Wandtablet) wird die Übersicht kompakt: Heizungsliste, „Alle Rollos“ und die 6-Tage-Vorhersage entfallen dort, damit alles ohne Scrollen passt.
+
 Eine Kapsel unter `notices` erscheint, wenn ihre Bedingung zutrifft. Mögliche Bedingungen:
 - `state`: ein Wert oder eine Liste von Werten
 - `not_state`
@@ -130,7 +132,7 @@ Sonderformen:
 - { type: card, card: { type: entities, entities: [sun.sun] } }
 ```
 
-Bei `waste` errechnet die Karte die Tage bis zur Abholung aus den Datums-Attributen (Waste Collection Schedule), aus `daysTo` oder aus Texten wie „morgen“ oder „in 5 Tagen“. Ist eine Abholung heute oder morgen, erscheint zusätzlich eine Kapsel in der Übersicht.
+Mit `show_days: 1` zeigt die Müll-Kachel nur Tonnen, die heute oder morgen abgeholt werden. Steht nichts an, verschwindet sie (außer mit `hide_empty: false`). Bei `waste` errechnet die Karte die Tage bis zur Abholung aus den Datums-Attributen (Waste Collection Schedule), aus `daysTo` oder aus Texten wie „morgen“ oder „in 5 Tagen“. Ist eine Abholung heute oder morgen, erscheint zusätzlich eine Kapsel in der Übersicht.
 
 Bei `appliance` steht „Fertig seit …“ bis `done_hours` (Standard 12) Stunden nach Programmende, danach „Aus · fertig gestern 18:20“. Die Zeiten kommen aus dem Verlauf von Home Assistant und stimmen deshalb auch nach einem Neustart.
 
