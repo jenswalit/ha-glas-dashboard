@@ -145,6 +145,10 @@ Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` melde
 
 Ein Tipp auf Sonne, Haus, Netz oder Akku in „Energie jetzt“ öffnet ein Fenster mit den Werten jetzt, heute, 7 und 30 Tage und einem Balkendiagramm über 14 Tage. Netz zeigt Bezug und Einspeisung, Akku zeigt geladen, entladen und den Wirkungsgrad. Haus wird wie im Energie-Dashboard von HA berechnet: Sonne + Netzbezug + Akku entladen − Einspeisung − Akku geladen. Welche Zähler gelten, liest die Karte aus den Energie-Einstellungen von HA. Sensor-Kacheln öffnen dasselbe Fenster mit `sheet: pv | home | grid | bat`.
 
+## Heizungsfenster
+
+Ein Tipp auf eine Heizungskachel (oder auf eine Heizung in der Übersicht) öffnet ein Fenster mit Ist- und Solltemperatur, −/+ für den Sollwert, Tiefst- und Höchstwert der letzten 24 Stunden und einer Kurve über 24 Stunden (Ist, Soll, Heizphasen). Meldet das Thermostat `hvac_action`, kommen Heizzeit heute, über 7 Tage und Heizstunden pro Tag dazu. Offensichtliche Messfehler (mehr als 12 °C neben dem Median) werden ausgeblendet.
+
 ## Demo-Modus
 
 Mit `demo_states` zeigt die Karte erfundene Zustände statt der echten. Schalten wirkt dann nur im Browser. So lässt sich das Dashboard ausprobieren oder für Screenshots vorführen, ohne echte Daten zu zeigen. Eine vollständige Demo mit erfundenem Haus steht in [`demo/demo.yaml`](demo/demo.yaml). Den Inhalt als Karte in eine Panel-Ansicht einfügen.

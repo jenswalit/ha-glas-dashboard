@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.8.0';
+const VERSION = '1.9.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -341,6 +341,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .cardhost { padding: 8px; overflow:hidden; }
 .sheet-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(20,12,6,.38); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .2s; }
 @keyframes fade { from { opacity: 0; } }
+.sheet > * { flex-shrink: 0; }
 .sheet { width: 640px; max-width: 100%; max-height: 92vh; overflow-y: auto; padding: 16px 18px 18px; border-radius: var(--r); background: rgba(250,244,236,.97); box-shadow: 0 24px 60px -20px rgba(0,0,0,.5), inset 0 1px 0 var(--edge); display: flex; flex-direction: column; gap: 12px; }
 .page.dark .sheet { background: rgba(44,32,25,.97); }
 .sh-head { display: flex; align-items: center; gap: 12px; }
@@ -365,6 +366,20 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .bar.today .pair i { opacity: 1; }
 .sh-legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--fg2); font-weight: 600; margin-bottom: -6px; }
 .sh-legend:empty { display: none; }
+.sh-set { display: flex; align-items: center; gap: 6px; }
+.sh-set .roundbtn { width: 38px; height: 38px; background: var(--well); }
+.sh-setv { min-width: 56px; text-align: center; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.sh-line { width: 100%; }
+.sh-line svg { width: 100%; height: auto; display: block; overflow: visible; }
+.sh-line .gl { stroke: var(--fg3); stroke-width: .5; opacity: .5; }
+.sh-line .tl { fill: var(--fg2); font-size: 11px; font-family: inherit; }
+.sh-line .lc { fill: none; stroke: var(--heat); stroke-width: 2.2; }
+.sh-line .ls { fill: none; stroke: var(--fg2); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.sh-line .hz { fill: var(--heat); opacity: .13; }
+.sh-legend .lg-c { background: var(--heat); }
+.sh-legend .lg-s { background: transparent; border: 1.5px dashed var(--fg2); box-sizing: border-box; }
+.sh-legend .lg-h { background: var(--heat); opacity: .3; }
+.bars.short { height: 100px; }
 .sh-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sh-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .foot { text-align:center; color: var(--fg3); font-size: 12px; margin-top: 30px; }
@@ -749,6 +764,7 @@ class CoverTile extends GenericTile {
 }
 
 class ClimateTile extends GenericTile {
+  tap() { this.card.climateSheet(this.id, this.item.name); }
   constructor(card, item) {
     super(card, item);
     this.el.classList.add('climate', 'w2');
@@ -1395,7 +1411,7 @@ class GlasDashboardCard extends HTMLElement {
       const rows = c.climate.map((x) => {
         const it = typeof x === 'string' ? { entity: x } : x;
         const el = mk('div', 'cl'); const n = mk('div', 'n'); const v = mk('div', 'v');
-        el.append(n, v); el.addEventListener('click', () => this.moreInfo(it.entity)); list.appendChild(el);
+        el.append(n, v); el.addEventListener('click', () => this.climateSheet(it.entity, it.name)); list.appendChild(el);
         return { it, el, n, v };
       });
       p.appendChild(list);
@@ -1560,6 +1576,182 @@ class GlasDashboardCard extends HTMLElement {
         runs.appendChild(l2);
       }
     }).catch(() => { runs.textContent = ''; });
+  }
+
+  // --- Heizungsfenster: Temperaturen der letzten 24 h, Heizzeit, Sollwert ------------------
+  climateSheet(id, label) {
+    this.closeSheet();
+    const real = this._real || this._hass;
+    const bg = mk('div', 'sheet-bg'); const box = mk('div', 'sheet'); bg.appendChild(box);
+    bg.addEventListener('click', (ev) => { if (ev.target === bg) this.closeSheet(); });
+    this._escKey = (ev) => { if (ev.key === 'Escape') this.closeSheet(); };
+    window.addEventListener('keydown', this._escKey);
+    const head = mk('div', 'sh-head');
+    const ic = mk('div', 'ico'); ic.style.background = 'var(--heat)'; const i = mk('ha-icon'); i.setAttribute('icon', 'mdi:thermostat'); ic.appendChild(i);
+    const close = mk('button', 'roundbtn'); const ci = mk('ha-icon'); ci.setAttribute('icon', 'mdi:close'); close.appendChild(ci);
+    close.addEventListener('click', () => this.closeSheet());
+    const ttl = mk('div', 'sh-title'); const tsub = mk('div', 'sh-sub');
+    ttl.append(mk('div', 'sh-name', label || nameOf(this.st(id), id)), tsub);
+    // Sollwert direkt im Fenster
+    const set = mk('div', 'sh-set');
+    const minus = mk('button', 'roundbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:minus'); minus.appendChild(mi);
+    const plus = mk('button', 'roundbtn'); const pi = mk('ha-icon'); pi.setAttribute('icon', 'mdi:plus'); plus.appendChild(pi);
+    const tval = mk('div', 'sh-setv');
+    set.append(minus, tval, plus);
+    head.append(ic, ttl, set, close);
+    let pending = null; let hold = 0;
+    const send = debounce(() => { if (pending == null) return; this._hass.callService('climate', 'set_temperature', { entity_id: id, temperature: pending }).catch((err) => this.toast(`Fehler: ${err.message || err}`)); hold = Date.now() + 4000; }, 900);
+    const step = (dir) => () => {
+      const s = this.st(id); if (!ok(s)) return;
+      const a = s.attributes; const stp = a.target_temp_step || 0.5;
+      const base = pending ?? a.temperature; if (base == null) return;
+      pending = Math.min(a.max_temp ?? 35, Math.max(a.min_temp ?? 5, Math.round((base + dir * stp) * 10) / 10));
+      tval.textContent = `${fmtNum(pending, 1)}°`; send();
+    };
+    minus.addEventListener('click', step(-1)); plus.addEventListener('click', step(1));
+    const grid = mk('div', 'estats');
+    const stat = (lab, icon) => {
+      const x = mk('div', 'estat'); const k = mk('div', 'k'); const kk = mk('ha-icon'); kk.setAttribute('icon', icon); k.append(kk, lab);
+      const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(k, v, sub); grid.appendChild(x); return { v, s: sub };
+    };
+    const sNow = stat('Jetzt', 'mdi:thermometer');
+    const sDay = stat('Heizzeit heute', 'mdi:fire');
+    const sWeek = stat('Heizzeit 7 Tage', 'mdi:calendar-week');
+    const sMin = stat('24 h', 'mdi:arrow-expand-vertical');
+    const info = mk('div', 'sh-runs');
+    const chartT = mk('div', 'sh-ct', 'Letzte 24 Stunden');
+    const legend = mk('div', 'sh-legend');
+    const svgBox = mk('div', 'sh-line');
+    const barT = mk('div', 'sh-ct', 'Heizstunden pro Tag');
+    const chart = mk('div', 'bars');
+    const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:tune-variant'); more.append(mo, 'Einstellungen in Home Assistant');
+    more.addEventListener('click', () => { this.closeSheet(); this.moreInfo(id); });
+    box.append(head, grid, info, chartT, legend, svgBox, barT, chart, more);
+    this.pageEl.appendChild(bg);
+    const live = () => {
+      const s = this.st(id); const a = s ? s.attributes : {};
+      if (!(hold && Date.now() < hold)) pending = null;
+      tval.textContent = (pending ?? a.temperature) != null ? `${fmtNum(pending ?? a.temperature, 1)}°` : '–';
+      sNow.v.textContent = a.current_temperature != null ? `${fmtNum(a.current_temperature, 1)} °C` : '–';
+      sNow.s.textContent = a.temperature != null ? `Soll ${fmtNum(a.temperature, 1)} °C` : '';
+      tsub.textContent = !ok(s) ? STATE_DE[s ? s.state : 'unknown'] : a.hvac_action ? (HVAC_ACTION[a.hvac_action] || a.hvac_action) : (STATE_DE[s.state] || s.state);
+    };
+    this.sheet = { el: bg, update: live };
+    live();
+    const now = Date.now(); const from = now - 7 * 86400000;
+    real.callWS({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(), entity_ids: [id], minimal_response: false, no_attributes: false, significant_changes_only: false })
+      .then((r) => {
+        if (!this.sheet || this.sheet.el !== bg) return;
+        const arr = (r && r[id]) || [];
+        let last = {};
+        const okT = (v) => (typeof v === 'number' && v > -30 && v < 60 ? v : undefined); // Ausreißer verwerfen
+        const pts = arr.map((x) => { if (x.a) last = { ...last, ...x.a }; return { t: (x.lu ?? x.lc) * 1000, s: x.s, cur: okT(last.current_temperature), set: okT(last.temperature), act: last.hvac_action }; });
+        const hasAction = pts.some((p) => p.act);
+        // Heizzeit je Tag
+        const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+        const key = (t) => { const x = new Date(t); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
+        const heat = {};
+        if (hasAction) {
+          for (let k = 0; k < pts.length; k++) {
+            if (!['heating', 'preheating'].includes(pts[k].act)) continue;
+            let a = pts[k].t; const b = k + 1 < pts.length ? pts[k + 1].t : now;
+            while (a < b) {
+              const dEnd = new Date(a); dEnd.setHours(24, 0, 0, 0);
+              const e = Math.min(b, dEnd.getTime());
+              heat[key(a)] = (heat[key(a)] || 0) + (e - a);
+              a = e;
+            }
+          }
+        }
+        const hm = (ms) => { const m = Math.round(ms / 60000); return m >= 1440 ? `${fmtNum(m / 60, 0)} h` : m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+        if (hasAction) {
+          const today = heat[key(midnight)] || 0;
+          let wk = 0; for (let k = 0; k < 7; k++) wk += heat[key(midnight.getTime() - k * 86400000)] || 0;
+          sDay.v.textContent = hm(today);
+          sWeek.v.textContent = hm(wk); sWeek.s.textContent = `Ø ${hm(wk / 7)} pro Tag`;
+        } else {
+          sDay.v.textContent = '–'; sWeek.v.textContent = '–';
+          info.innerHTML = '';
+          const l = mk('div', 'sh-run'); l.append(mk('b', null, 'Hinweis'), mk('span', null, 'Dieses Thermostat meldet nicht, wann es heizt. Deshalb gibt es hier keine Heizzeit.'));
+          info.appendChild(l);
+          barT.style.display = 'none'; chart.style.display = 'none';
+        }
+        // 24-h-Kurve
+        const t0 = now - 86400000;
+        const p24 = pts.filter((p) => p.t >= t0);
+        const before = pts.filter((p) => p.t < t0).pop();
+        if (before) p24.unshift({ ...before, t: t0 });
+        // Messfehler: Werte, die mehr als 12 °C vom Median abweichen, verwerfen
+        for (const f of ['cur', 'set']) {
+          const v = p24.map((p) => p[f]).filter((x) => typeof x === 'number').sort((a, b) => a - b);
+          if (!v.length) continue;
+          const med = v[Math.floor(v.length / 2)];
+          for (const p of p24) if (typeof p[f] === 'number' && Math.abs(p[f] - med) > 12) p[f] = undefined;
+        }
+        const curs = p24.filter((p) => typeof p.cur === 'number');
+        if (curs.length) {
+          const vals = curs.map((p) => p.cur);
+          sMin.v.textContent = `${fmtNum(Math.min(...vals), 1)}–${fmtNum(Math.max(...vals), 1)} °C`;
+          sMin.s.textContent = 'tiefste – höchste';
+        } else sMin.v.textContent = '–';
+        const W = 600, Hh = 150, padL = 34, padR = 8, padT = 10, padB = 22;
+        const all = p24.flatMap((p) => [p.cur, p.set]).filter((v) => typeof v === 'number');
+        if (!all.length) { svgBox.textContent = 'Kein Verlauf vorhanden.'; return; }
+        let lo = Math.floor(Math.min(...all) - 0.5); let hi = Math.ceil(Math.max(...all) + 0.5);
+        if (hi - lo < 3) { lo -= 1; hi += 1; }
+        const X = (t) => padL + ((t - t0) / 86400000) * (W - padL - padR);
+        const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (Hh - padT - padB);
+        const stepPath = (field) => {
+          let d = ''; let prev = null;
+          for (const p of p24) {
+            const v = p[field]; if (typeof v !== 'number') continue;
+            if (prev === null) d += `M${X(p.t).toFixed(1)},${Y(v).toFixed(1)}`;
+            else d += `H${X(p.t).toFixed(1)}V${Y(v).toFixed(1)}`;
+            prev = v;
+          }
+          if (prev !== null) d += `H${X(now).toFixed(1)}`;
+          return d;
+        };
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+        const el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); svg.appendChild(e); return e; };
+        for (let g = 0; g <= 2; g++) {
+          const v = lo + ((hi - lo) * g) / 2; const y = Y(v);
+          el('line', { x1: padL, x2: W - padR, y1: y, y2: y, class: 'gl' });
+          el('text', { x: padL - 6, y: y + 4, class: 'tl', 'text-anchor': 'end' }).textContent = `${fmtNum(v, 0)}°`;
+        }
+        for (let h = 0; h <= 4; h++) {
+          const t = t0 + h * 6 * 3600000;
+          el('text', { x: X(t), y: Hh - 6, class: 'tl', 'text-anchor': h === 0 ? 'start' : h === 4 ? 'end' : 'middle' }).textContent = h === 4 ? 'jetzt' : new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+        }
+        // Heizphasen als Fläche
+        if (hasAction) {
+          for (let k = 0; k < p24.length; k++) {
+            if (!['heating', 'preheating'].includes(p24[k].act)) continue;
+            const a = Math.max(t0, p24[k].t); const b = k + 1 < p24.length ? p24[k + 1].t : now;
+            el('rect', { x: X(a), y: padT, width: Math.max(1, X(b) - X(a)), height: Hh - padT - padB, class: 'hz' });
+          }
+        }
+        el('path', { d: stepPath('set'), class: 'ls' });
+        el('path', { d: stepPath('cur'), class: 'lc' });
+        svgBox.innerHTML = ''; svgBox.appendChild(svg);
+        legend.innerHTML = '';
+        const lg = (cls, text) => { const l = mk('span'); const d = mk('i', cls); l.append(d, text); legend.appendChild(l); };
+        lg('lg-c', 'Ist'); lg('lg-s', 'Soll'); if (hasAction) lg('lg-h', 'heizt');
+        // Balken Heizstunden 7 Tage
+        if (hasAction) {
+          const days = Array.from({ length: 7 }, (_, k) => new Date(midnight.getTime() - (6 - k) * 86400000));
+          const vals = days.map((dd) => (heat[key(dd)] || 0) / 3600000);
+          const max = Math.max(0.5, ...vals);
+          chart.innerHTML = ''; chart.classList.add('short');
+          days.forEach((dd, k) => {
+            const b = mk('div', `bar${k === 6 ? ' today' : ''}`);
+            const x = mk('i'); x.style.height = `${Math.max(vals[k] > 0 ? 3 : 1, (vals[k] / max) * 100)}%`; x.style.background = 'var(--heat)';
+            b.append(mk('span', null, vals[k] >= 0.1 ? `${fmtNum(vals[k], 1)} h` : ''), x, mk('b', null, k === 6 ? 'heute' : dd.toLocaleDateString(LOCALE, { weekday: 'short' }).slice(0, 2)));
+            chart.appendChild(b);
+          });
+        }
+      }).catch(() => { svgBox.textContent = 'Verlauf nicht verfügbar.'; });
   }
 
   // --- Energiefenster: Sonne, Haus, Netz, Akku aus den Energie-Einstellungen von HA ---------
