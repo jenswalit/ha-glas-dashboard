@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -291,6 +291,8 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .ov { display:grid; grid-template-columns: minmax(0,5fr) minmax(0,7fr); gap: var(--gap); margin-bottom: 26px; align-items:start; }
 .ov .col { display:flex; flex-direction:column; gap: var(--gap); min-width:0; }
 @media (max-width: 1000px) { .ov { grid-template-columns: 1fr; } .ov .col:last-child { order: -1; } }
+.ovtop { display: flex; flex-direction: column; }
+@media (max-height: 720px) and (min-width: 700px) { .ovtop { padding-bottom: 28px; } .ovtop > .ov { margin-bottom: 0; } }
 .panel { padding: 16px 18px; }
 .panel h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display:flex; align-items:center; gap: 8px; color: var(--fg2); }
 .panel h3 ha-icon { --mdc-icon-size: 18px; }
@@ -1080,11 +1082,14 @@ class GlasDashboardCard extends HTMLElement {
   getCardSize() { return 20; }
 
   connectedCallback() {
+    this._onResize = this._onResize || (() => this.fitTop());
+    window.addEventListener('resize', this._onResize);
     this.clock = setInterval(() => this.updateHeader(), 20000);
     this.camTimer = setInterval(() => this.tiles.forEach((t) => t instanceof CameraTile && t.refresh()), 10000);
     this.wxTimer = setInterval(() => this.loadForecast(true), 30 * 60 * 1000);
   }
-  disconnectedCallback() { clearInterval(this.clock); clearInterval(this.camTimer); clearInterval(this.wxTimer); }
+  disconnectedCallback() {
+    window.removeEventListener('resize', this._onResize); clearInterval(this.clock); clearInterval(this.camTimer); clearInterval(this.wxTimer); }
 
   // --- Helfer ----------------------------------------------------------------
   moreInfo(entityId) {
@@ -1301,9 +1306,11 @@ class GlasDashboardCard extends HTMLElement {
   renderOverview() {
     const c = this.config.overview || {};
     this.nowRow = mk('div', 'now-row');
-    this.body.appendChild(this.nowRow);
+    this.ovTop = mk('div', 'ovtop');
+    this.body.appendChild(this.ovTop);
+    this.ovTop.appendChild(this.nowRow);
     this.nowSig = null;
-    if (c.glance && c.glance.length) this.body.appendChild(this.renderSection({ title: c.glance_title || 'Auf einen Blick', icon: 'mdi:eye-outline', items: c.glance }));
+    if (c.glance && c.glance.length) this.ovTop.appendChild(this.renderSection({ title: c.glance_title || 'Auf einen Blick', icon: 'mdi:eye-outline', items: c.glance }));
     const ov = mk('div', 'ov');
     const colL = mk('div', 'col'); const colR = mk('div', 'col');
     ov.append(colL, colR);
@@ -1357,7 +1364,9 @@ class GlasDashboardCard extends HTMLElement {
       p.appendChild(g);
       colL.appendChild(p);
     }
-    this.body.appendChild(ov);
+    this.ovTop.appendChild(ov);
+    requestAnimationFrame(() => this.fitTop());
+    setTimeout(() => this.fitTop(), 900);
 
     // Räume
     const sec = mk('div', 'section');
@@ -1373,6 +1382,16 @@ class GlasDashboardCard extends HTMLElement {
     }
     sec.appendChild(grid);
     this.body.appendChild(sec);
+  }
+
+  // Kompakte Ansicht: der obere Teil der Übersicht füllt genau die Bildschirmhöhe,
+  // die Abstände verteilen sich, die Raumliste beginnt erst unterhalb.
+  fitTop() {
+    const t = this.ovTop;
+    if (!t || !t.isConnected) return;
+    if (!window.matchMedia('(max-height: 720px) and (min-width: 700px)').matches) { t.style.minHeight = ''; return; }
+    // direkt am Bildschirm messen (der Kiosk-Modus blendet die Kopfzeile aus, --header-height bleibt aber stehen)
+    t.style.minHeight = `${Math.max(0, window.innerHeight - t.getBoundingClientRect().top + 28)}px`;
   }
 
   buildRoom(page, sec) {
