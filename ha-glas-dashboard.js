@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.0.0';
+const VERSION = '2.0.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -1299,7 +1299,7 @@ class GlasDashboardCard extends HTMLElement {
     this.editBtn = mk('button', 'roundbtn glass');
     const edi = mk('ha-icon'); edi.setAttribute('icon', 'mdi:pencil-outline'); this.editBtn.appendChild(edi);
     this.editBtn.title = 'Dashboard bearbeiten';
-    this.editBtn.style.display = this._hass && this._hass.user && this._hass.user.is_admin ? '' : 'none';
+    this.editBtn.style.display = this.canEdit() ? '' : 'none';
     this.editBtn.addEventListener('click', () => (this.editing ? this.cancelEdit() : this.startEdit()));
     tools.append(this.people, this.editBtn, this.bdBtn, this.themeBtn);
     header.append(hello, tools);
@@ -1461,8 +1461,16 @@ class GlasDashboardCard extends HTMLElement {
   // ===========================================================================
   // Bearbeiten-Modus (nur Admins)
   // ===========================================================================
+  // Bearbeiten: nur Admins, und wenn "editors" gesetzt ist, nur diese Benutzer (IDs)
+  canEdit() {
+    const u = this._hass && this._hass.user;
+    if (!u || !u.is_admin) return false;
+    const list = this.config && this.config.editors;
+    return !Array.isArray(list) || !list.length || list.includes(u.id);
+  }
+
   startEdit() {
-    if (!(this._hass && this._hass.user && this._hass.user.is_admin)) return;
+    if (!this.canEdit()) return;
     this._origRaw = JSON.stringify(this.config);
     this.config = JSON.parse(this._origRaw);
     this.dcMap = null;
@@ -1804,6 +1812,18 @@ class GlasDashboardCard extends HTMLElement {
     B.appendChild(this.field('Begrüßung', name));
     B.appendChild(this.field('Personen oben rechts', this.chipList(c.people, (v) => { c.people = v; }, ['person'])));
     B.appendChild(this.field('Wetter', this.entField(ov.weather, (v) => { ov.weather = v; }, ['weather'])));
+    // Wer darf bearbeiten (nur Admins zur Auswahl)
+    const edBox = mk('div', 'chips'); edBox.textContent = 'lädt …';
+    B.appendChild(this.field('Bearbeiten erlaubt für', edBox, 'Nur Admins. Ohne Häkchen dürfen alle Admins bearbeiten.'));
+    (this._real || this._hass).callWS({ type: 'config/auth/list' }).then((users) => {
+      edBox.textContent = '';
+      const sel = new Set(c.editors || []);
+      for (const u of users.filter((x) => !x.system_generated && x.is_active && (x.group_ids || []).includes('system-admin'))) {
+        const cb = mk('input'); cb.type = 'checkbox'; cb.checked = sel.has(u.id);
+        cb.addEventListener('change', () => { if (cb.checked) sel.add(u.id); else sel.delete(u.id); c.editors = sel.size ? [...sel] : undefined; });
+        const l = mk('label', 'cbrow'); l.append(cb, mk('span', null, u.name + (u.id === this._hass.user.id ? ' (du)' : ''))); edBox.appendChild(l);
+      }
+    }).catch(() => { edBox.textContent = 'Benutzerliste nicht verfügbar'; });
     B.appendChild(this.field('Heizungen in der Übersicht', this.chipList(ov.climate, (v) => { ov.climate = v; }, ['climate'])));
     const blur = mk('input'); blur.type = 'checkbox'; blur.checked = c.blur !== false;
     blur.addEventListener('change', () => { c.blur = blur.checked ? undefined : false; });
