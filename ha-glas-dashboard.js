@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.0.1';
+const VERSION = '2.0.2';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -1463,6 +1463,8 @@ class GlasDashboardCard extends HTMLElement {
   // ===========================================================================
   // Bearbeiten: nur Admins, und wenn "editors" gesetzt ist, nur diese Benutzer (IDs)
   canEdit() {
+    // Gerätesperre über die Adresse, z. B. fürs Wandtablet: …?kiosk=1&noedit=1
+    try { if (new URLSearchParams(location.search).has('noedit')) return false; } catch { /* egal */ }
     const u = this._hass && this._hass.user;
     if (!u || !u.is_admin) return false;
     const list = this.config && this.config.editors;

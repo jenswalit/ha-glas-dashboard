@@ -62,7 +62,7 @@ Admins sehen oben rechts einen **Stift**. Damit wechselt das Dashboard in den Be
 - **Einstellungen:** Begrüßung, Personen, Wetter, Heizungen in der Übersicht, Glas-Unschärfe, was am Tablet ausgeblendet wird, Energie-Sensoren, gesamte Konfiguration als JSON.
 - **Speichern** schreibt die Konfiguration in das Dashboard. Vorher wird die bisherige Fassung als Sicherung im Browser abgelegt (die letzten 5). „Letzte gespeicherte Fassung wiederherstellen“ steht in den Einstellungen.
 
-Schalten ist im Bearbeiten-Modus gesperrt. Nicht-Admins sehen den Stift nicht. Mit `editors: [<Benutzer-ID>, …]` (in den Einstellungen per Häkchen) dürfen nur bestimmte Admins bearbeiten, zum Beispiel damit ein als Admin angemeldetes Wandtablet keinen Stift zeigt.
+Schalten ist im Bearbeiten-Modus gesperrt. Nicht-Admins sehen den Stift nicht. Mit `editors: [<Benutzer-ID>, …]` (in den Einstellungen per Häkchen) dürfen nur bestimmte Admins bearbeiten, zum Beispiel damit ein als Admin angemeldetes Wandtablet keinen Stift zeigt. Hängt `noedit=1` an der Adresse (z. B. `…/glas?kiosk=1&noedit=1`), zeigt die Karte auf diesem Gerät nie einen Stift, egal wer angemeldet ist.
 
 ## Konfiguration
 
