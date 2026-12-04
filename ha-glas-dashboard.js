@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.0.2';
+const VERSION = '2.1.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -424,6 +424,22 @@ textarea.inp.code.big { height: 340px; }
 .sh-line .lc { fill: none; stroke: var(--heat); stroke-width: 2.2; }
 .sh-line .ls { fill: none; stroke: var(--fg2); stroke-width: 1.4; stroke-dasharray: 5 4; }
 .sh-line .hz { fill: var(--heat); opacity: .13; }
+.sh-line .la { opacity: .12; stroke: none; fill: var(--heat); }
+.sh-line .tl-bg { fill: var(--well); }
+.sh-line .tl-on { fill: var(--teal); }
+.sh-line .tl-na { fill: var(--fg3); opacity: .35; }
+.sh-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sh-ctl .dbtn.big { padding: 14px 22px; font-size: 15px; }
+.sh-ctl .slider.wide { flex: 1 1 100%; height: 46px; margin: 0; }
+.sh-ctl .slider.wide .lbl { font-size: 14px; }
+.sh-ctl .chips { flex: 1 1 100%; }
+.chipbtn.sel { background: var(--teal); color: #fff; }
+.sh-art { width: 100%; aspect-ratio: 16 / 9; max-height: 260px; border-radius: var(--r-s); background: var(--well) center / contain no-repeat; display: grid; place-items: center; color: var(--fg2); font-weight: 700; }
+.sh-media { display: flex; gap: 10px; align-items: center; justify-content: center; flex: 1 1 100%; }
+.sh-media .roundbtn { width: 48px; height: 48px; background: var(--well); }
+.sh-media .roundbtn.main { width: 58px; height: 58px; background: var(--fg); color: var(--bg0); }
+.sh-cam { width: 100%; border-radius: var(--r-s); display: block; background: #000; min-height: 180px; }
+.irow input.range { flex: 1; accent-color: var(--teal); }
 .sh-legend .lg-c { background: var(--heat); }
 .sh-legend .lg-s { background: transparent; border: 1.5px dashed var(--fg2); box-sizing: border-box; }
 .sh-legend .lg-h { background: var(--heat); opacity: .3; }
@@ -1218,7 +1234,18 @@ class GlasDashboardCard extends HTMLElement {
     window.removeEventListener('resize', this._onResize); clearInterval(this.clock); clearInterval(this.camTimer); clearInterval(this.wxTimer); }
 
   // --- Helfer ----------------------------------------------------------------
+  // Detailfenster: eigenes Glas-Fenster je nach Art, das HA-Fenster nur über "Mehr in Home Assistant"
   moreInfo(entityId) {
+    if (!entityId) return;
+    if (this.config && this.config.native_details) return this.haMoreInfo(entityId);
+    const d = domainOf(entityId);
+    let item = null;
+    for (const { it } of this.allItems()) if (it.entity === entityId) { item = it; break; }
+    if (d === 'climate') return this.climateSheet(entityId, item && item.name);
+    if (item && item.type === 'appliance' && (item.energy || item.power)) return this.applianceSheet(item);
+    return this.entitySheet(entityId, item || {});
+  }
+  haMoreInfo(entityId) {
     if (!entityId) return;
     this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId }, bubbles: true, composed: true }));
   }
@@ -1981,7 +2008,7 @@ class GlasDashboardCard extends HTMLElement {
     const chartT = mk('div', 'sh-ct', 'Verbrauch pro Tag');
     const chart = mk('div', 'bars');
     const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
-    more.addEventListener('click', () => { const id = it.energy || it.power; this.closeSheet(); this.moreInfo(id); });
+    more.addEventListener('click', () => { const id = it.energy || it.power; this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, grid, runs, chartT, chart, more);
     this.pageEl.appendChild(bg);
     const kwh = (v, d = 2) => (v === null || v === undefined ? '–' : `${fmtNum(v, d)} kWh`);
@@ -2060,6 +2087,277 @@ class GlasDashboardCard extends HTMLElement {
     }).catch(() => { runs.textContent = ''; });
   }
 
+  // --- Allgemeines Detailfenster -------------------------------------------------------------
+  isActive(id, s) {
+    if (!s) return false;
+    const d = domainOf(id);
+    if (d === 'cover') return ['open', 'opening', 'closing'].includes(s.state);
+    if (d === 'media_player') return ['playing', 'on'].includes(s.state);
+    if (d === 'lock') return s.state === 'unlocked';
+    if (d === 'person' || d === 'device_tracker') return s.state === 'home';
+    if (d === 'vacuum') return s.state === 'cleaning';
+    return s.state === 'on';
+  }
+
+  stateLabel(id, state, s) {
+    const d = domainOf(id);
+    if (d === 'binary_sensor') {
+      const t = BIN[this.dcOf(id)];
+      if (t && (state === 'on' || state === 'off')) return state === 'on' ? t[0] : t[1];
+    }
+    if (STATE_DE[state]) return STATE_DE[state];
+    if (s && !isNaN(Number(state)) && s.attributes.unit_of_measurement) return `${fmtNum(Number(state))} ${s.attributes.unit_of_measurement}`;
+    return state;
+  }
+
+  async histOf(id, hours, attrs) {
+    const real = this._real || this._hass;
+    if (this.config.demo_states && this.config.demo_states[id]) return [];
+    const r = await real.callWS({ type: 'history/history_during_period', start_time: new Date(Date.now() - hours * 3600000).toISOString(), end_time: new Date().toISOString(), entity_ids: [id], minimal_response: !attrs, no_attributes: !attrs, significant_changes_only: false });
+    return ((r && r[id]) || []).map((x) => ({ t: (x.lc ?? x.lu) * 1000, s: x.s, a: x.a }));
+  }
+
+  dur(ms) {
+    if (!ms) return '0 min';
+    const m = Math.round(ms / 60000);
+    if (m < 1) return '< 1 min';
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    if (h < 48) return `${h} h ${m % 60 ? `${m % 60} min` : ''}`.trim();
+    return `${Math.floor(h / 24)} Tage`;
+  }
+
+  // Zeitleiste über 24 h: aktive Zeiten farbig
+  svgTimeline(box, pts, id, t0, t1, tint) {
+    const W = 600, Hh = 44, top = 4, bh = 22;
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+    const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); svg.appendChild(e); return e; };
+    const X = (t) => ((t - t0) / (t1 - t0)) * W;
+    el('rect', { x: 0, y: top, width: W, height: bh, rx: 6, class: 'tl-bg' });
+    for (let k = 0; k < pts.length; k++) {
+      const a = Math.max(t0, pts[k].t); const b = k + 1 < pts.length ? pts[k + 1].t : t1;
+      if (b <= t0) continue;
+      const fake = { state: pts[k].s, attributes: {} };
+      const cls = BAD.has(pts[k].s) ? 'tl-na' : this.isActive(id, fake) ? 'tl-on' : null;
+      if (cls) { const r = el('rect', { x: X(a), y: top, width: Math.max(1.5, X(b) - X(a)), height: bh, class: cls }); if (cls === 'tl-on' && tint) r.style.fill = tint; }
+    }
+    for (let h = 0; h <= 4; h++) {
+      const t = t0 + ((t1 - t0) * h) / 4;
+      el('text', { x: X(t), y: Hh - 3, class: 'tl', 'text-anchor': h === 0 ? 'start' : h === 4 ? 'end' : 'middle' }).textContent = h === 4 ? 'jetzt' : new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    }
+    box.innerHTML = ''; box.appendChild(svg);
+  }
+
+  // Linie über 24 h für Zahlenwerte
+  svgLine(box, pts, t0, t1, unit, tint) {
+    const vals = pts.map((p) => p.v).filter((v) => typeof v === 'number' && isFinite(v));
+    if (!vals.length) { box.textContent = 'Kein Verlauf vorhanden.'; return; }
+    const W = 600, Hh = 150, padL = 40, padR = 8, padT = 10, padB = 22;
+    let lo = Math.min(...vals); let hi = Math.max(...vals);
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+    const X = (t) => padL + ((t - t0) / (t1 - t0)) * (W - padL - padR);
+    const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (Hh - padT - padB);
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${W} ${Hh}`);
+    const el = (tag, at) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(at)) e.setAttribute(k, v); svg.appendChild(e); return e; };
+    const digits = Math.abs(hi) >= 100 ? 0 : 1;
+    for (let g = 0; g <= 2; g++) {
+      const v = lo + ((hi - lo) * g) / 2; const y = Y(v);
+      el('line', { x1: padL, x2: W - padR, y1: y, y2: y, class: 'gl' });
+      el('text', { x: padL - 6, y: y + 4, class: 'tl', 'text-anchor': 'end' }).textContent = fmtNum(v, digits);
+    }
+    for (let h = 0; h <= 4; h++) {
+      const t = t0 + ((t1 - t0) * h) / 4;
+      el('text', { x: X(t), y: Hh - 6, class: 'tl', 'text-anchor': h === 0 ? 'start' : h === 4 ? 'end' : 'middle' }).textContent = h === 4 ? 'jetzt' : new Date(t).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
+    }
+    let d = '';
+    for (const p of pts) { if (typeof p.v !== 'number' || !isFinite(p.v)) continue; d += `${d ? 'L' : 'M'}${X(Math.max(t0, p.t)).toFixed(1)},${Y(p.v).toFixed(1)}`; }
+    const last = [...pts].reverse().find((p) => typeof p.v === 'number');
+    if (last) d += `L${X(t1).toFixed(1)},${Y(last.v).toFixed(1)}`;
+    const area = el('path', { d: `${d}L${X(t1).toFixed(1)},${Y(lo).toFixed(1)}L${X(Math.max(t0, pts[0].t)).toFixed(1)},${Y(lo).toFixed(1)}Z`, class: 'la' });
+    const line = el('path', { d, class: 'lc' });
+    if (tint) { line.style.stroke = tint; area.style.fill = tint; }
+    box.innerHTML = ''; box.appendChild(svg);
+    void unit;
+  }
+
+  entitySheet(id, item) {
+    this.closeSheet();
+    const H = this._hass;
+    const s0 = this.st(id);
+    const d = domainOf(id);
+    const dc = this.dcOf(id) || (s0 && s0.attributes.device_class);
+    const bg = mk('div', 'sheet-bg'); const box = mk('div', 'sheet'); bg.appendChild(box);
+    bg.addEventListener('click', (ev) => { if (ev.target === bg) this.closeSheet(); });
+    this._escKey = (ev) => { if (ev.key === 'Escape') this.closeSheet(); };
+    window.addEventListener('keydown', this._escKey);
+    const head = mk('div', 'sh-head');
+    const ic = mk('div', 'ico');
+    let icEl;
+    if (item.icon) { icEl = mk('ha-icon'); icEl.setAttribute('icon', item.icon); } else { icEl = document.createElement('ha-state-icon'); icEl.hass = H; icEl.stateObj = s0; }
+    ic.appendChild(icEl);
+    const close = mk('button', 'roundbtn'); const ci = mk('ha-icon'); ci.setAttribute('icon', 'mdi:close'); close.appendChild(ci);
+    close.addEventListener('click', () => this.closeSheet());
+    const ttl = mk('div', 'sh-title'); const tsub = mk('div', 'sh-sub');
+    ttl.append(mk('div', 'sh-name', item.name || nameOf(s0, id)), tsub);
+    head.append(ic, ttl, close);
+    const ctl = mk('div', 'sh-ctl');
+    const stats = mk('div', 'estats');
+    const chartT = mk('div', 'sh-ct');
+    const chart = mk('div', 'sh-line');
+    const list = mk('div', 'sh-runs');
+    const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:open-in-new'); more.append(mo, 'Mehr in Home Assistant');
+    more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
+    box.append(head, ctl, stats, chartT, chart, list, more);
+    this.pageEl.appendChild(bg);
+    const call = (dom, svc, data = {}) => H.callService(dom, svc, { entity_id: id, ...data }).catch((err) => this.toast(`Fehler: ${err.message || err}`));
+    const bigBtn = (label, icon, fn, cls) => { const b = mk('button', `dbtn ${cls || ''}`); const i = mk('ha-icon'); i.setAttribute('icon', icon); b.append(i, label); b.addEventListener('click', fn); ctl.appendChild(b); return b; };
+    const stat = (lab, icon) => { const x = mk('div', 'estat'); const k = mk('div', 'k'); const kk = mk('ha-icon'); kk.setAttribute('icon', icon); k.append(kk, lab); const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(k, v, sub); stats.appendChild(x); return { v, s: sub }; };
+    const numeric = d === 'sensor' && s0 && !isNaN(Number(s0.state)) && s0.attributes.unit_of_measurement;
+    const tints = { light: 'var(--amber)', switch: 'var(--teal)', input_boolean: 'var(--teal)', fan: 'var(--teal)', media_player: 'var(--violet)', cover: 'var(--blue)', binary_sensor: BIN[dc] && BIN[dc][2] ? 'var(--red)' : 'var(--teal)', lock: 'var(--red)', person: 'var(--green)' };
+    const tint = tints[d] || 'var(--teal)';
+    ic.style.background = tint; ic.style.color = '#fff';
+    // Steuerung je nach Art
+    let toggleBtn = null, slider = null, posSlider = null, img = null, volSlider = null, playBtn = null, optBox = null;
+    if (['light', 'switch', 'input_boolean', 'fan', 'siren', 'humidifier'].includes(d)) {
+      toggleBtn = bigBtn('', 'mdi:power', () => call('homeassistant', 'toggle'), 'big');
+      const modes = (s0 && s0.attributes.supported_color_modes) || [];
+      if (d === 'light' && modes.some((m) => m !== 'onoff')) {
+        slider = new Slider((v, fin) => { if (v <= 0) { if (fin) call('light', 'turn_off'); return; } call('light', 'turn_on', { brightness_pct: Math.max(1, Math.round(v)) }); }, 'mdi:brightness-6');
+        slider.el.classList.add('wide'); ctl.appendChild(slider.el);
+      }
+      if (d === 'fan' && s0 && s0.attributes.percentage != null) {
+        slider = new Slider((v) => call('fan', 'set_percentage', { percentage: Math.round(v) }), 'mdi:fan');
+        slider.el.classList.add('wide'); ctl.appendChild(slider.el);
+      }
+    } else if (d === 'cover') {
+      const sf = (s0 && s0.attributes.supported_features) || 0;
+      bigBtn('Öffnen', 'mdi:arrow-up', () => call('cover', 'open_cover'));
+      if (sf & 8) bigBtn('Stopp', 'mdi:stop', () => call('cover', 'stop_cover'));
+      bigBtn('Schließen', 'mdi:arrow-down', () => call('cover', 'close_cover'));
+      if (sf & 4) { posSlider = new Slider((v, fin) => { if (fin) call('cover', 'set_cover_position', { position: Math.round(v) }); }, 'mdi:arrow-expand-vertical'); posSlider.el.classList.add('wide'); ctl.appendChild(posSlider.el); }
+    } else if (d === 'lock') {
+      bigBtn('Verriegeln', 'mdi:lock', () => call('lock', 'lock'));
+      bigBtn('Aufschließen', 'mdi:lock-open-variant', () => { if (this.confirm(`unlock-${id}`, 'Nochmal tippen zum Aufschließen')) call('lock', 'unlock'); });
+    } else if (['script', 'scene', 'button', 'input_button', 'automation'].includes(d)) {
+      const svc = { script: ['script', 'turn_on'], scene: ['scene', 'turn_on'], button: ['button', 'press'], input_button: ['input_button', 'press'], automation: ['automation', 'trigger'] }[d];
+      bigBtn(d === 'automation' ? 'Jetzt auslösen' : 'Ausführen', 'mdi:play', () => { call(svc[0], svc[1]); this.toast('Ausgelöst'); }, 'primary big');
+    } else if (d === 'media_player') {
+      const art = mk('div', 'sh-art'); ctl.appendChild(art);
+      const row = mk('div', 'sh-media');
+      const b = (icon, svc) => { const x = mk('button', 'roundbtn'); const i = mk('ha-icon'); i.setAttribute('icon', icon); x.appendChild(i); x.addEventListener('click', () => call('media_player', svc)); row.appendChild(x); return x; };
+      b('mdi:skip-previous', 'media_previous_track'); playBtn = b('mdi:play', 'media_play_pause'); playBtn.classList.add('main'); b('mdi:skip-next', 'media_next_track'); b('mdi:power', 'toggle');
+      ctl.appendChild(row);
+      volSlider = new Slider((v) => call('media_player', 'volume_set', { volume_level: Math.round(v) / 100 }), 'mdi:volume-high');
+      volSlider.el.classList.add('wide'); ctl.appendChild(volSlider.el);
+      const srcs = (s0 && s0.attributes.source_list) || [];
+      if (srcs.length) {
+        optBox = mk('div', 'chips'); ctl.appendChild(optBox);
+        for (const o of srcs.slice(0, 16)) { const x = mk('button', 'chipbtn', o); x.dataset.v = o; x.addEventListener('click', () => call('media_player', 'select_source', { source: o })); optBox.appendChild(x); }
+      }
+      this.sheetMedia = art;
+    } else if (d === 'camera') {
+      img = mk('img', 'sh-cam'); ctl.appendChild(img);
+    } else if (d === 'select' || d === 'input_select') {
+      optBox = mk('div', 'chips'); ctl.appendChild(optBox);
+      for (const o of (s0 && s0.attributes.options) || []) { const x = mk('button', 'chipbtn', o); x.dataset.v = o; x.addEventListener('click', () => call(d, 'select_option', { option: o })); optBox.appendChild(x); }
+    } else if (d === 'number' || d === 'input_number') {
+      const a = (s0 && s0.attributes) || {};
+      const r = mk('input', 'range'); r.type = 'range'; r.min = a.min ?? 0; r.max = a.max ?? 100; r.step = a.step ?? 1; r.value = s0 ? s0.state : 0;
+      const rv = mk('span', 'sh-setv', s0 ? s0.state : '');
+      r.addEventListener('input', () => { rv.textContent = r.value; });
+      r.addEventListener('change', () => call(d, 'set_value', { value: Number(r.value) }));
+      const rowr = mk('div', 'irow'); rowr.append(r, rv); ctl.appendChild(rowr);
+    }
+    if (!ctl.children.length) ctl.style.display = 'none';
+    // Live-Werte
+    const live = () => {
+      const s = this.st(id);
+      if (icEl.stateObj !== undefined) { icEl.hass = this._hass; icEl.stateObj = s; }
+      if (!s) { tsub.textContent = 'nicht gefunden'; return; }
+      const on = this.isActive(id, s);
+      ic.style.background = on || numeric ? tint : 'var(--well)'; ic.style.color = on || numeric ? '#fff' : 'var(--fg2)';
+      tsub.textContent = `${this.stateLabel(id, s.state, s)} · seit ${this.since(s)}`;
+      if (toggleBtn) { toggleBtn.lastChild.textContent = on ? 'Ausschalten' : 'Einschalten'; toggleBtn.classList.toggle('primary', !on); }
+      if (slider && d === 'light') { const pct = on && s.attributes.brightness != null ? Math.round((s.attributes.brightness / 255) * 100) : 0; slider.set(pct, on ? `${pct} %` : 'Aus'); }
+      if (slider && d === 'fan') slider.set(s.attributes.percentage || 0, `${s.attributes.percentage || 0} %`);
+      if (posSlider && s.attributes.current_position != null) posSlider.set(s.attributes.current_position, `${s.attributes.current_position} % offen`);
+      if (img && s.attributes.access_token && (!img._t || Date.now() - img._t > 2000)) { img._t = Date.now(); img.src = `/api/camera_proxy/${id}?token=${s.attributes.access_token}&t=${img._t}`; }
+      if (d === 'media_player') {
+        const a = s.attributes; const pic = a.entity_picture;
+        this.sheetMedia.style.backgroundImage = pic ? `url("${pic}")` : '';
+        this.sheetMedia.textContent = pic ? '' : (a.media_title || '');
+        this.sheetMedia.style.display = pic ? '' : 'none';
+        tsub.textContent = [a.media_title, a.media_artist || a.app_name || a.source, this.stateLabel(id, s.state, s)].filter(Boolean).join(' · ');
+        playBtn.firstChild.setAttribute('icon', s.state === 'playing' ? 'mdi:pause' : 'mdi:play');
+        if (a.volume_level != null) volSlider.set(a.volume_level * 100, `${Math.round(a.volume_level * 100)} %`);
+      }
+      if (optBox) for (const b of optBox.children) b.classList.toggle('sel', b.dataset.v === (d === 'media_player' ? s.attributes.source : s.state));
+    };
+    this.sheet = { el: bg, update: live };
+    live();
+    if (img) { const tick = setInterval(() => { if (!bg.isConnected) { clearInterval(tick); return; } live(); }, 2000); }
+    // Verlauf
+    const now = Date.now(); const t0 = now - 86400000;
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    if (numeric) {
+      chartT.textContent = 'Letzte 24 Stunden';
+      const sMin = stat('Tiefster', 'mdi:arrow-down'); const sMax = stat('Höchster', 'mdi:arrow-up'); const sAvg = stat('Durchschnitt', 'mdi:approximately-equal');
+      const unit = s0.attributes.unit_of_measurement;
+      this.histOf(id, 24).then((pts) => {
+        if (!this.sheet || this.sheet.el !== bg) return;
+        const p = pts.map((x) => ({ t: x.t, v: Number(x.s) })).filter((x) => isFinite(x.v));
+        // Mittelwert zeitgewichtet
+        const vals = p.map((x) => x.v);
+        if (!vals.length) { sMin.v.textContent = sMax.v.textContent = sAvg.v.textContent = '–'; return; }
+        let sum = 0, tot = 0;
+        for (let k = 0; k < p.length; k++) { const a = Math.max(t0, p[k].t); const b = k + 1 < p.length ? p[k + 1].t : now; if (b > a) { sum += p[k].v * (b - a); tot += b - a; } }
+        const f = (v) => (unit === 'W' || unit === 'kW' ? fmtPower(unit === 'kW' ? v * 1000 : v) : `${fmtNum(v)} ${unit}`);
+        sMin.v.textContent = f(Math.min(...vals)); sMax.v.textContent = f(Math.max(...vals)); sAvg.v.textContent = tot ? f(sum / tot) : '–';
+        this.svgLine(chart, p, t0, now, unit, tint);
+      }).catch(() => { chart.textContent = 'Verlauf nicht verfügbar.'; });
+    } else if (d !== 'camera') {
+      const timeline = ['binary_sensor', 'light', 'switch', 'input_boolean', 'fan', 'cover', 'media_player', 'lock', 'person', 'device_tracker', 'siren', 'humidifier', 'vacuum'].includes(d);
+      chartT.textContent = timeline ? 'Letzte 24 Stunden' : 'Letzte Änderungen';
+      let sOn, sCnt;
+      if (timeline) {
+        const word = d === 'binary_sensor' ? (BIN[dc] ? BIN[dc][0].toLowerCase() : 'an') : d === 'cover' ? 'offen' : d === 'media_player' ? 'gespielt' : d === 'person' ? 'zu Hause' : 'an';
+        sOn = stat(`Heute ${word}`, 'mdi:timer-outline');
+        const cntLabel = d === 'binary_sensor' ? (['door', 'window', 'opening', 'garage_door'].includes(dc) ? 'Heute geöffnet' : 'Heute ausgelöst') : d === 'cover' ? 'Heute geöffnet' : d === 'media_player' ? 'Heute gestartet' : d === 'person' || d === 'device_tracker' ? 'Heute angekommen' : 'Heute eingeschaltet';
+        sCnt = stat(cntLabel, 'mdi:counter');
+      }
+      this.histOf(id, 72).then((pts) => {
+        if (!this.sheet || this.sheet.el !== bg) return;
+        const ch = []; let prev;
+        for (const x of pts) { if (x.s !== prev) { ch.push(x); prev = x.s; } }
+        if (timeline) {
+          this.svgTimeline(chart, ch, id, t0, now, tint);
+          let onMs = 0, cnt = 0;
+          for (let k = 0; k < ch.length; k++) {
+            const act = this.isActive(id, { state: ch[k].s, attributes: {} });
+            const a = Math.max(midnight.getTime(), ch[k].t); const b = k + 1 < ch.length ? ch[k + 1].t : now;
+            if (act && b > a) onMs += b - a;
+            if (act && ch[k].t >= midnight.getTime() && !(k > 0 && this.isActive(id, { state: ch[k - 1].s, attributes: {} }))) cnt++;
+          }
+          sOn.v.textContent = this.dur(onMs); sCnt.v.textContent = `${cnt}×`;
+        } else chart.style.display = 'none';
+        list.innerHTML = '';
+        const real = []; for (const x of ch) { if (BAD.has(x.s)) continue; if (real.length && real[real.length - 1].s === x.s) continue; real.push(x); }
+        const recent = real.slice(-9).reverse();
+        recent.forEach((x, k) => {
+          const next = k === 0 ? now : recent[k - 1].t;
+          const l = mk('div', 'sh-run');
+          l.append(mk('b', null, this.when(new Date(x.t))), mk('span', null, `${this.stateLabel(id, x.s, s0)} · ${k === 0 ? 'seit ' : ''}${this.dur(next - x.t)}`));
+          list.appendChild(l);
+        });
+        if (!recent.length) list.appendChild(mk('div', 'sh-run', 'Keine Änderungen in den letzten 3 Tagen.'));
+      }).catch(() => { list.textContent = 'Verlauf nicht verfügbar.'; });
+    } else { chartT.style.display = 'none'; chart.style.display = 'none'; }
+    if (!stats.children.length) stats.style.display = 'none';
+  }
+
   // --- Heizungsfenster: Temperaturen der letzten 24 h, Heizzeit, Sollwert ------------------
   climateSheet(id, label) {
     this.closeSheet();
@@ -2107,7 +2405,7 @@ class GlasDashboardCard extends HTMLElement {
     const barT = mk('div', 'sh-ct', 'Heizstunden pro Tag');
     const chart = mk('div', 'bars');
     const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:tune-variant'); more.append(mo, 'Einstellungen in Home Assistant');
-    more.addEventListener('click', () => { this.closeSheet(); this.moreInfo(id); });
+    more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, grid, info, chartT, legend, svgBox, barT, chart, more);
     this.pageEl.appendChild(bg);
     const live = () => {
@@ -2294,7 +2592,7 @@ class GlasDashboardCard extends HTMLElement {
     const legend = mk('div', 'sh-legend');
     const chart = mk('div', 'bars');
     const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
-    more.addEventListener('click', () => { this.closeSheet(); this.moreInfo(entity || KIND.ent); });
+    more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(entity || KIND.ent); });
     box.append(head, grid, info, chartT, legend, chart, more);
     this.pageEl.appendChild(bg);
     const live = () => {

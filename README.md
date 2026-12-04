@@ -156,6 +156,21 @@ Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` melde
 
 Ein Tipp auf Sonne, Haus, Netz oder Akku in „Energie jetzt“ öffnet ein Fenster mit den Werten jetzt, heute, 7 und 30 Tage und einem Balkendiagramm über 14 Tage. Netz zeigt Bezug und Einspeisung, Akku zeigt geladen, entladen und den Wirkungsgrad. Haus wird wie im Energie-Dashboard von HA berechnet: Sonne + Netzbezug + Akku entladen − Einspeisung − Akku geladen. Welche Zähler gelten, liest die Karte aus den Energie-Einstellungen von HA. Sensor-Kacheln öffnen dasselbe Fenster mit `sheet: pv | home | grid | bat`.
 
+## Detailfenster im Glas-Stil
+
+Ein Tipp (oder bei schaltbaren Kacheln langes Drücken) öffnet statt des Home-Assistant-Fensters ein eigenes Detailfenster:
+
+- **Türen, Fenster, Bewegung, Melder:** Zustand und seit wann, Zeitleiste der letzten 24 Stunden, wie oft heute geöffnet bzw. ausgelöst und wie lange insgesamt, die letzten Ereignisse mit Dauer.
+- **Licht, Schalter, Lüfter:** großer Ein/Aus-Knopf, Helligkeit bzw. Stufe, Zeitleiste, Einschaltdauer heute.
+- **Sensoren mit Zahlen:** Kurve über 24 Stunden, Tiefst-, Höchst- und Durchschnittswert.
+- **Rollos und Tore:** Öffnen, Stopp, Schließen, Position, Zeitleiste.
+- **Medien:** Cover, Steuerung, Lautstärke, Quellen.
+- **Kamera:** großes Livebild (alle 2 Sekunden neu).
+- **Szenen, Skripte, Tasten:** Ausführen. **Auswahlfelder:** Optionen als Knöpfe. **Zahlen:** Schieberegler.
+- Alles andere: Zustand und letzte Änderungen.
+
+Unten führt „Mehr in Home Assistant“ zum normalen HA-Fenster. Mit `native_details: true` öffnet die Karte überall wieder das HA-Fenster.
+
 ## Heizungsfenster
 
 Ein Tipp auf eine Heizungskachel (oder auf eine Heizung in der Übersicht) öffnet ein Fenster mit Ist- und Solltemperatur, −/+ für den Sollwert, Tiefst- und Höchstwert der letzten 24 Stunden und einer Kurve über 24 Stunden (Ist, Soll, Heizphasen). Meldet das Thermostat `hvac_action`, kommen Heizzeit heute, über 7 Tage und Heizstunden pro Tag dazu. Offensichtliche Messfehler (mehr als 12 °C neben dem Median) werden ausgeblendet.
