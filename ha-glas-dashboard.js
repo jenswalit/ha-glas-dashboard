@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.1.0';
+const VERSION = '2.1.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -387,12 +387,14 @@ textarea.inp.code.big { height: 340px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 5px 5px 12px; border-radius: 999px; background: var(--well); font-size: 13.5px; font-weight: 600; }
 .chip button { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; }
 .chip ha-icon { --mdc-icon-size: 15px; }
-.sheet-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(20,12,6,.38); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .2s; }
+.sheet-bg { position: fixed; top: var(--hdr, 0px); left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(20,12,6,.38); display: flex; align-items: center; justify-content: center; padding: 16px; animation: fade .2s; }
 @keyframes fade { from { opacity: 0; } }
 .sheet > * { flex-shrink: 0; }
-.sheet { width: 640px; max-width: 100%; max-height: 92vh; overflow-y: auto; padding: 16px 18px 18px; border-radius: var(--r); background: rgba(250,244,236,.97); box-shadow: 0 24px 60px -20px rgba(0,0,0,.5), inset 0 1px 0 var(--edge); display: flex; flex-direction: column; gap: 12px; }
+.sheet { width: 640px; max-width: 100%; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px 18px; border-radius: var(--r); background: rgba(250,244,236,.97); box-shadow: 0 24px 60px -20px rgba(0,0,0,.5), inset 0 1px 0 var(--edge); display: flex; flex-direction: column; gap: 12px; }
 .page.dark .sheet { background: rgba(44,32,25,.97); }
 .sh-head { display: flex; align-items: center; gap: 12px; }
+/* Kopf mit Schließen-Knopf bleibt beim Scrollen im Fenster sichtbar */
+.sheet > .sh-head { position: sticky; top: -16px; z-index: 3; margin: -16px -18px 0; padding: 16px 18px 8px; background: inherit; border-radius: var(--r) var(--r) 0 0; }
 .sh-head .ico { background: var(--teal); color: #fff; }
 .sh-title { flex: 1; min-width: 0; }
 .sh-name { font-size: 19px; font-weight: 700; }
@@ -1365,6 +1367,8 @@ class GlasDashboardCard extends HTMLElement {
 
     this.applyTheme();
     requestAnimationFrame(() => { this.setScroller(); this.fitTop(); });
+    // HA baut Kopfzeile und Ansicht oft erst nach dem ersten Bild fertig auf: Abstand später noch einmal messen
+    setTimeout(() => { if (this.pageEl && this.pageEl.isConnected) this.setScroller(); }, 1500);
     if (!pages.some((p) => p.id === this.page)) this.page = 'home';
     this.renderPage(false);
     this.updateHeader();
@@ -1625,7 +1629,7 @@ class GlasDashboardCard extends HTMLElement {
     head.append(ic, ttl, close);
     const body = mk('div', 'dbody'); const foot = mk('div', 'dfoot');
     box.append(head, body, foot);
-    this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg);
     this.sheet = { el: bg };
     const btn = (text, cls, fn) => { const x = mk('button', `dbtn ${cls || ''}`, text); x.addEventListener('click', fn); foot.appendChild(x); return x; };
     return { body, foot, btn, close: () => this.closeSheet() };
@@ -2010,7 +2014,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
     more.addEventListener('click', () => { const id = it.energy || it.power; this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, grid, runs, chartT, chart, more);
-    this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg);
     const kwh = (v, d = 2) => (v === null || v === undefined ? '–' : `${fmtNum(v, d)} kWh`);
     const live = () => {
       const s = this.st(it.entity);
@@ -2211,7 +2215,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:open-in-new'); more.append(mo, 'Mehr in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, ctl, stats, chartT, chart, list, more);
-    this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg);
     const call = (dom, svc, data = {}) => H.callService(dom, svc, { entity_id: id, ...data }).catch((err) => this.toast(`Fehler: ${err.message || err}`));
     const bigBtn = (label, icon, fn, cls) => { const b = mk('button', `dbtn ${cls || ''}`); const i = mk('ha-icon'); i.setAttribute('icon', icon); b.append(i, label); b.addEventListener('click', fn); ctl.appendChild(b); return b; };
     const stat = (lab, icon) => { const x = mk('div', 'estat'); const k = mk('div', 'k'); const kk = mk('ha-icon'); kk.setAttribute('icon', icon); k.append(kk, lab); const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(k, v, sub); stats.appendChild(x); return { v, s: sub }; };
@@ -2407,7 +2411,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:tune-variant'); more.append(mo, 'Einstellungen in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, grid, info, chartT, legend, svgBox, barT, chart, more);
-    this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg);
     const live = () => {
       const s = this.st(id); const a = s ? s.attributes : {};
       if (!(hold && Date.now() < hold)) pending = null;
@@ -2594,7 +2598,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(entity || KIND.ent); });
     box.append(head, grid, info, chartT, legend, chart, more);
-    this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg);
     const live = () => {
       const w = powerW(this.st(KIND.ent));
       if (kind === 'bat') {
@@ -2694,11 +2698,14 @@ class GlasDashboardCard extends HTMLElement {
     const top = Math.max(0, p.getBoundingClientRect().top + (window.scrollY || 0));
     if (on) {
       p.style.height = `${window.innerHeight - top}px`;
+      p.style.removeProperty('--hdr');
       p.style.removeProperty('--nav-top');
     } else {
       p.style.height = '';
       // Leiste klebt direkt unter der festen Kopfzeile von HA (im Kiosk-Modus ganz oben)
       p.style.setProperty('--nav-top', `${top + 8}px`);
+      // Detailfenster beginnen unter der Kopfzeile von HA, sonst verdeckt sie den Schließen-Knopf
+      p.style.setProperty('--hdr', `${top}px`);
     }
   }
 
