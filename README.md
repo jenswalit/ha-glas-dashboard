@@ -36,7 +36,7 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
   - Rollo über drei Skripte (auf, halb, zu)
   - beliebige andere Lovelace-Karte im Glasrahmen
 - **Lange drücken** oder Rechtsklick öffnet bei jeder Kachel das Detailfenster von Home Assistant.
-- Knöpfe für **hell, dunkel oder wie Home Assistant** und für drei Hintergründe (warm, Stein, Nacht). Die Wahl wird pro Gerät gespeichert.
+- Knöpfe für **hell, dunkel oder wie Home Assistant** und für vier Hintergründe (warm, bunt, Stein, Nacht). Die Wahl wird pro Gerät gespeichert.
 - Berücksichtigt „Bewegung reduzieren“ und „Transparenz reduzieren“. `blur: false` schaltet die Unschärfe für schwache Tablets ab.
 
 ## Installation
@@ -142,6 +142,7 @@ Sonderformen:
     done: input_boolean.spuelmaschine_fertig, power: sensor.steckdose_leistung, energy: sensor.steckdose_energie_heute }
 - { type: waste, name: Müll, entities: [ { entity: sensor.restmuell, name: Restmüll }, { entity: sensor.bio, name: Bio } ] }
 - { type: card, card: { type: entities, entities: [sun.sun] } }
+- { type: vent, entity: fan.lueftung, device: C04E301A9D58, name: Luftentfeuchter }
 ```
 
 Mit `show_days: 1` zeigt die Müll-Kachel nur Tonnen, die heute oder morgen abgeholt werden. Steht nichts an, verschwindet sie (außer mit `hide_empty: false`). Bei `waste` errechnet die Karte die Tage bis zur Abholung aus den Datums-Attributen (Waste Collection Schedule), aus `daysTo` oder aus Texten wie „morgen“ oder „in 5 Tagen“. Ist eine Abholung heute oder morgen, erscheint zusätzlich eine Kapsel in der Übersicht.
@@ -151,6 +152,10 @@ Ohne `done` zeigt die Kachel nur „Läuft seit …“ oder „Aus seit gestern 
 Sind `power` oder `energy` gesetzt, öffnet ein Tippen auf die Kachel ein Verbrauchsfenster: Leistung jetzt, kWh heute, 7 und 30 Tage, letzter Lauf mit Dauer und kWh, Läufe der letzten 10 Tage mit Durchschnitt und ein Balkendiagramm der letzten 14 Tage. Die Werte kommen aus der Langzeitstatistik von HA, `energy` braucht deshalb eine `state_class`. Lange drücken öffnet das HA-Detailfenster.
 
 Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` meldet, dass es fertig ist. Beide sind meist Eingabe-Schalter, die eine Automation setzt.
+
+**Lüftung / Luftentfeuchter (`vent`)**, zum Beispiel ein Bayernlüfter: Die Kachel zeigt die Raumfeuchte groß, dazu Temperatur, absolute Feuchte, Betriebsart und Stufe sowie „trocknet ≈ 0,7 l/Tag“ und die Außentemperatur. Ab `warn_above` (Standard 65 %) wird die Feuchte orange, ab `alert_above` (Standard 75 %) rot. Ein Tippen öffnet ein Fenster mit Ein/Aus, Stufe, Betriebsart (Preset), allen Messwerten, der Feuchte der letzten 24 Stunden und der entfeuchteten Wassermenge pro Tag (heute, 7 Tage, Balken über 14 Tage, aus der Langzeitstatistik).
+
+Beim Bayernlüfter genügt `device` (die Kennung aus den Entitätsnamen). Die Sensoren werden dann automatisch gefunden. Für andere Geräte lassen sie sich einzeln angeben: `humidity`, `temperature`, `abs`, `supply_abs`, `outdoor`, `transport` (g/Tag, negativ = Feuchte geht hinaus), `efficiency`, `mode`, `frost`, `defrost`.
 
 ## Energiefenster
 

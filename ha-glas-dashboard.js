@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.1.1';
+const VERSION = '2.2.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -102,25 +102,31 @@ ha-icon, ha-state-icon { --mdc-icon-size: 22px; display:inline-flex; }
   --shadow: 0 10px 30px -12px rgba(70,45,20,.28), 0 2px 6px -2px rgba(70,45,20,.12);
   --well: rgba(60,40,20,.08); --amber: #f0a030; --amber-glow: rgba(255,170,60,.55); --teal: #2aa198; --violet: #8a62ff;
   --red: #e5484d; --green: #30a46c; --blue: #3b82f6; --heat: #ff7a3d; --cool: #3fa6ff;
-  --bg0: #efe7dc; --bg1: #f5d8b8; --bg2: #cfe0e6; --bg3: #e9d3e6; --light: rgba(255,240,215,.95);
+  --bg0: #f1e6da; --bg1: #ffb57a; --bg2: #a6dcec; --bg3: #f5b0d2; --bg4: #cbb8f7; --bg5: #b8e8c4; --light: rgba(255,236,205,.95);
 }
 .page.dark { --fg: #f5ece2; --fg2: rgba(245,236,226,.64); --fg3: rgba(245,236,226,.38);
   --glass: rgba(60,44,34,.42); --glass-strong: rgba(78,58,45,.62); --edge: rgba(255,230,200,.22); --edge2: rgba(255,230,200,.06);
   --shadow: 0 14px 34px -14px rgba(0,0,0,.65), 0 2px 8px -2px rgba(0,0,0,.4);
   --well: rgba(255,240,220,.08); --amber-glow: rgba(255,160,50,.42);
-  --bg0: #1b1410; --bg1: #3a2416; --bg2: #14232b; --bg3: #2a1a2c; --light: rgba(255,200,140,.30);
+  --bg0: #1a130f; --bg1: #5a2e14; --bg2: #123544; --bg3: #4a1d3c; --bg4: #2e2056; --bg5: #173d2a; --light: rgba(255,190,120,.32);
 }
-.page.bd-stein { --bg1: #e6dccd; --bg2: #d8dfe2; --bg3: #e4dcd2; }
-.page.dark.bd-stein { --bg1: #2c241e; --bg2: #1d2428; --bg3: #2a2320; }
-.page.bd-nacht { --bg0:#dfe6f2; --bg1:#c9d8f2; --bg2:#d9cdf0; --bg3:#cfe8ea; }
-.page.dark.bd-nacht { --bg0:#0d1120; --bg1:#1a2140; --bg2:#271a3a; --bg3:#0f2a30; }
+.page.bd-stein { --bg1: #e6dccd; --bg2: #d8dfe2; --bg3: #e4dcd2; --bg4: #dcdcd8; --bg5: #e2ddd2; }
+.page.dark.bd-stein { --bg1: #2c241e; --bg2: #1d2428; --bg3: #2a2320; --bg4: #24221f; --bg5: #232724; }
+.page.bd-nacht { --bg0:#dde4f2; --bg1:#b4c9f5; --bg2:#d2bff2; --bg3:#b8e6ea; --bg4:#c4b8f0; --bg5:#bcd9f7; }
+.page.dark.bd-nacht { --bg0:#0b0f1e; --bg1:#1e2a5c; --bg2:#3a1d5a; --bg3:#0f3a42; --bg4:#2a1650; --bg5:#10304e; }
+/* Bunt: kräftige Farbflecken (Wunsch Jens 05.12.2026) */
+.page.bd-bunt { --bg0:#f3e8f3; --bg1:#ff9a6a; --bg2:#6fd0f2; --bg3:#ff86c2; --bg4:#a688ff; --bg5:#86eaa6; --light: rgba(255,245,200,.9); }
+.page.dark.bd-bunt { --bg0:#120c1c; --bg1:#7a2e1a; --bg2:#0e4a66; --bg3:#6e1a52; --bg4:#3d2391; --bg5:#145a3a; --light: rgba(255,170,120,.34); }
 
 /* Hintergrund und das eine wandernde Licht */
 .bg { position:absolute; top:0; left:0; right:0; bottom:0; overflow:hidden; z-index:-2; pointer-events:none; }
-.sky { position:absolute; top:0; left:0; right:0; bottom:0; z-index:-2; background:
+/* Farbhimmel am Fenster festgemacht: Farbflecken immer im Bild, auch beim Scrollen langer Seiten */
+.sky { position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:-2; background:
   radial-gradient(60% 50% at 12% 8%, var(--bg1), transparent 70%),
   radial-gradient(55% 45% at 92% 18%, var(--bg3), transparent 70%),
-  radial-gradient(70% 60% at 70% 100%, var(--bg2), transparent 70%), var(--bg0); }
+  radial-gradient(50% 45% at 50% 48%, var(--bg4, transparent), transparent 70%),
+  radial-gradient(55% 50% at 6% 92%, var(--bg5, transparent), transparent 70%),
+  radial-gradient(70% 60% at 82% 100%, var(--bg2), transparent 70%), var(--bg0); }
 .sun { position:absolute; z-index:-1; width:70vmax; height:70vmax; left:-20vmax; top:-30vmax; border-radius:50%;
   background: radial-gradient(circle, var(--light) 0%, transparent 62%); filter: blur(10px); opacity:.85;
   animation: drift 48s ease-in-out infinite alternate; will-change: transform; pointer-events:none; }
@@ -207,7 +213,16 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .wrow .wd { color: var(--fg2); font-weight: 600; }
 .wrow.soon .wd { color: var(--amber); font-weight: 800; }
 .tile.waste .name { display:none; }
-.tile.appliance .state, .tile.cover .state { white-space: normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
+.tile.vent { --tint: var(--teal); --glow: rgba(42,161,152,.45); }
+.tile.vent .vbig { display:flex; align-items:baseline; gap: 8px; margin-top: auto; }
+.tile.vent .vbig b { font-size: 26px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tile.vent .vbig span { font-size: 14px; color: var(--fg2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tile.vent .name { margin-top: 0; }
+.tile.vent.warn .vbig b { color: var(--amber); }
+.tile.vent.on .ico ha-icon, .tile.vent.on .ico ha-state-icon { animation: spin var(--spin, 3s) linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tile.vent .ico ha-icon { animation: none !important; } }
+.tile.appliance .state, .tile.cover .state, .tile.vent .state { white-space: normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
 .tile.appliance.done .ico { background: var(--green); color:#fff; }
 .tile.appliance.done .state { color: var(--green); font-weight: 650; }
 @keyframes pop { 0% { transform: scale(1);} 40% { transform: scale(1.18);} 100% { transform: scale(1);} }
@@ -1117,12 +1132,78 @@ class CardHost extends Tile {
   update() { if (this.inner && this.inner.hass !== this.hass) this.inner.hass = this.hass; }
 }
 
+// Lüftung / Luftentfeuchter (z. B. Bayernlüfter): Raumfeuchte groß, Stufe, Entfeuchtung pro Tag
+// device: '<id>' füllt die Sensoren eines Bayernlüfters automatisch (sensor.<id>_humidity_out_rel …)
+const ventKeys = (it) => {
+  const dv = it.device ? String(it.device).toLowerCase() : null;
+  const sn = (k) => (dv ? `sensor.${dv}_${k}` : null);
+  return {
+    fan: it.entity || (dv ? `fan.${dv}_fan` : null),
+    humidity: it.humidity || sn('humidity_out_rel'), temperature: it.temperature || sn('temp_out'),
+    abs: it.abs || sn('humidity_out_abs'), supply_abs: it.supply_abs || sn('humidity_in_abs'),
+    outdoor: it.outdoor || sn('temp_fresh'), transport: it.transport || sn('humidity_transport'),
+    efficiency: it.efficiency || sn('efficiency'), mode: it.mode || sn('systemmode'),
+    frost: it.frost || (dv ? `binary_sensor.${dv}_frostschutzaktiv` : null), defrost: it.defrost || (dv ? `binary_sensor.${dv}_abtaumode` : null),
+  };
+};
+const fmtLitres = (g) => (Math.abs(g) >= 1000 ? `${fmtNum(g / 1000, 1)} l` : `${fmtNum(g / 1000, 2)} l`);
+const fanStep = (s) => {
+  if (!s || s.attributes.percentage == null) return null;
+  const st = s.attributes.percentage_step || 10;
+  return Math.round(s.attributes.percentage / st);
+};
+
+class VentTile extends GenericTile {
+  constructor(card, item) {
+    super(card, item);
+    this.el.classList.add('vent', 'w2');
+    this.k = ventKeys(this.item);
+    this.id = this.k.fan;
+    this.big = mk('div', 'vbig'); this.bigV = mk('b'); this.bigS = mk('span'); this.big.append(this.bigV, this.bigS);
+    this.el.insertBefore(this.big, this.nm);
+    this.watch = Object.values(this.k).filter(Boolean);
+  }
+  tap() { this.card.ventSheet(this.item); }
+  update() {
+    const st = this.watch.map((e) => this.hass.states[e]);
+    if (this.lastSt && st.every((x, i) => x === this.lastSt[i])) return;
+    this.lastSt = st; this.last = this.s();
+    this.render(this.last);
+  }
+  render(s) {
+    const H = this.hass; const k = this.k; const it = this.item;
+    const g = (e) => (e ? H.states[e] : null);
+    if (it.icon) this.icon(this.ico, s); else { this.item.icon = 'mdi:fan'; this.icon(this.ico, s); delete this.item.icon; }
+    this.nm.textContent = this.name(s);
+    const on = s && s.state === 'on';
+    this.el.classList.toggle('on', !!on);
+    this.el.classList.toggle('na', !ok(s));
+    const step = fanStep(s);
+    this.el.style.setProperty('--spin', `${Math.max(0.6, 4 - (step || 1) * 0.33).toFixed(2)}s`);
+    const preset = s && s.attributes.preset_mode;
+    this.val.textContent = !ok(s) ? '' : on ? [preset, step != null ? `Stufe ${step}` : null].filter(Boolean).join(' · ') : 'Aus';
+    const h = num(g(k.humidity)); const t = num(g(k.temperature));
+    this.bigV.textContent = h != null ? `${fmtNum(h, 0)} %` : '–';
+    this.bigS.textContent = [t != null ? `${fmtNum(t, 1)} °C` : null, num(g(k.abs)) != null ? `${fmtNum(num(g(k.abs)), 1)} g/m³` : null].filter(Boolean).join(' · ');
+    this.el.classList.toggle('warn', h != null && h > (it.warn_above ?? 65));
+    this.el.classList.toggle('alert', h != null && h > (it.alert_above ?? 75));
+    const parts = [];
+    const tr = num(g(k.transport));
+    if (tr != null && on) parts.push(tr < 0 ? `trocknet ≈ ${fmtLitres(-tr)}/Tag` : tr > 0 ? `bringt Feuchte ≈ ${fmtLitres(tr)}/Tag` : 'Feuchte ausgeglichen');
+    const out = num(g(k.outdoor)); if (out != null) parts.push(`außen ${fmtNum(out, 1)} °C`);
+    if (g(k.frost) && g(k.frost).state === 'on') parts.push('Frostschutz');
+    if (g(k.defrost) && g(k.defrost).state === 'on') parts.push('taut ab');
+    this.st.textContent = parts.join(' · ') || (ok(s) ? '' : STATE_DE[s ? s.state : 'unknown']);
+  }
+}
+
 const TILE_FOR = (item) => {
   const it = typeof item === 'string' ? { entity: item } : item;
   if (it.type === 'rollo') return RolloTile;
   if (it.type === 'card') return CardHost;
   if (it.type === 'appliance') return ApplianceTile;
   if (it.type === 'waste') return WasteTile;
+  if (it.type === 'vent') return VentTile;
   const d = domainOf(it.entity);
   return {
     light: LightTile, switch: ToggleTile, input_boolean: ToggleTile, fan: ToggleTile, siren: ToggleTile, lock: ToggleTile, humidifier: ToggleTile,
@@ -1242,9 +1323,10 @@ class GlasDashboardCard extends HTMLElement {
     if (this.config && this.config.native_details) return this.haMoreInfo(entityId);
     const d = domainOf(entityId);
     let item = null;
-    for (const { it } of this.allItems()) if (it.entity === entityId) { item = it; break; }
+    for (const { it } of this.allItems()) if (it.entity === entityId || (it.type === 'vent' && ventKeys(it).fan === entityId)) { item = it; break; }
     if (d === 'climate') return this.climateSheet(entityId, item && item.name);
     if (item && item.type === 'appliance' && (item.energy || item.power)) return this.applianceSheet(item);
+    if (item && item.type === 'vent') return this.ventSheet(item);
     return this.entitySheet(entityId, item || {});
   }
   haMoreInfo(entityId) {
@@ -1321,8 +1403,8 @@ class GlasDashboardCard extends HTMLElement {
     const bdi = mk('ha-icon'); bdi.setAttribute('icon', 'mdi:palette-outline'); this.bdBtn.appendChild(bdi);
     this.bdBtn.title = 'Hintergrund wechseln';
     this.bdBtn.addEventListener('click', () => {
-      const order = ['warm', 'stein', 'nacht'];
-      const next = order[(order.indexOf(LS.get('gd-bd', 'warm')) + 1) % 3];
+      const order = ['warm', 'bunt', 'stein', 'nacht'];
+      const next = order[(order.indexOf(LS.get('gd-bd', 'warm')) + 1) % order.length];
       LS.set('gd-bd', next); this.applyTheme();
     });
     this.editBtn = mk('button', 'roundbtn glass');
@@ -1379,7 +1461,7 @@ class GlasDashboardCard extends HTMLElement {
     const m = LS.get('gd-theme', 'auto');
     this.pageEl.classList.toggle('dark', dark);
     this.pageEl.style.colorScheme = dark ? 'dark' : 'light';
-    for (const b of ['warm', 'stein', 'nacht']) this.pageEl.classList.toggle(`bd-${b}`, LS.get('gd-bd', 'warm') === b);
+    for (const b of ['warm', 'bunt', 'stein', 'nacht']) this.pageEl.classList.toggle(`bd-${b}`, LS.get('gd-bd', 'warm') === b);
     this.pageEl.classList.toggle('solid', this.config.blur === false);
     this.themeIcon.setAttribute('icon', m === 'auto' ? 'mdi:theme-light-dark' : m === 'dark' ? 'mdi:weather-night' : 'mdi:white-balance-sunny');
     this.themeBtn.title = { auto: 'Darstellung: wie Home Assistant', light: 'Darstellung: hell', dark: 'Darstellung: dunkel' }[m];
@@ -2360,6 +2442,127 @@ class GlasDashboardCard extends HTMLElement {
       }).catch(() => { list.textContent = 'Verlauf nicht verfügbar.'; });
     } else { chartT.style.display = 'none'; chart.style.display = 'none'; }
     if (!stats.children.length) stats.style.display = 'none';
+  }
+
+  // --- Lüftungsfenster: Steuerung, Feuchte, Entfeuchtung pro Tag ---------------------------
+  ventSheet(it) {
+    this.closeSheet();
+    const H = this._hass; const real = this._real || H;
+    const k = ventKeys(it); const id = k.fan;
+    const g = (e) => (e ? this._hass.states[e] : null);
+    const bg = mk('div', 'sheet-bg'); const box = mk('div', 'sheet'); bg.appendChild(box);
+    bg.addEventListener('click', (ev) => { if (ev.target === bg) this.closeSheet(); });
+    this._escKey = (ev) => { if (ev.key === 'Escape') this.closeSheet(); };
+    window.addEventListener('keydown', this._escKey);
+    const head = mk('div', 'sh-head');
+    const ic = mk('div', 'ico'); const icEl = mk('ha-icon'); icEl.setAttribute('icon', it.icon || 'mdi:fan'); ic.appendChild(icEl);
+    ic.style.background = 'var(--teal)'; ic.style.color = '#fff';
+    const close = mk('button', 'roundbtn'); const ci = mk('ha-icon'); ci.setAttribute('icon', 'mdi:close'); close.appendChild(ci);
+    close.addEventListener('click', () => this.closeSheet());
+    const ttl = mk('div', 'sh-title'); const tsub = mk('div', 'sh-sub');
+    ttl.append(mk('div', 'sh-name', it.name || nameOf(g(id), id)), tsub);
+    head.append(ic, ttl, close);
+    const ctl = mk('div', 'sh-ctl');
+    const stats = mk('div', 'estats');
+    const stats2 = mk('div', 'estats');
+    const chartT = mk('div', 'sh-ct', 'Luftfeuchte im Raum, letzte 24 Stunden');
+    const chart = mk('div', 'sh-line');
+    const barT = mk('div', 'sh-ct', 'Entfeuchtung pro Tag (Liter Wasser aus der Raumluft)');
+    const bars = mk('div', 'bars short');
+    const note = mk('div', 'sh-sub');
+    const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:open-in-new'); more.append(mo, 'Mehr in Home Assistant');
+    more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
+    box.append(head, ctl, stats, stats2, chartT, chart, barT, bars, note, more);
+    this.setScroller(); this.pageEl.appendChild(bg);
+    const call = (dom, svc, data = {}) => H.callService(dom, svc, { entity_id: id, ...data }).catch((err) => this.toast(`Fehler: ${err.message || err}`));
+    // Steuerung: Ein/Aus, Stufe, Betriebsart
+    const pw = mk('button', 'dbtn big'); const pwi = mk('ha-icon'); pwi.setAttribute('icon', 'mdi:power'); const pwt = mk('span'); pw.append(pwi, pwt);
+    pw.addEventListener('click', () => call('fan', 'toggle')); ctl.appendChild(pw);
+    const s0 = g(id);
+    const stepPct = (s0 && s0.attributes.percentage_step) || 10;
+    const slider = new Slider((v, fin) => { if (!fin) return; call('fan', 'set_percentage', { percentage: Math.max(stepPct, Math.round(v / stepPct) * stepPct) }); }, 'mdi:fan');
+    slider.el.classList.add('wide'); ctl.appendChild(slider.el);
+    let presets = null;
+    const pm = (s0 && s0.attributes.preset_modes) || [];
+    if (pm.length) {
+      presets = mk('div', 'chips'); ctl.appendChild(presets);
+      for (const o of pm) { const x = mk('button', 'chipbtn', o); x.dataset.v = o; x.addEventListener('click', () => call('fan', 'set_preset_mode', { preset_mode: o })); presets.appendChild(x); }
+    }
+    const stat = (parent, lab, icon) => { const x = mk('div', 'estat'); const kk = mk('div', 'k'); const ki = mk('ha-icon'); ki.setAttribute('icon', icon); kk.append(ki, lab); const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(kk, v, sub); parent.appendChild(x); return { v, s: sub }; };
+    const sHum = stat(stats, 'Luftfeuchte Raum', 'mdi:water-percent');
+    const sTmp = stat(stats, 'Raum', 'mdi:home-thermometer-outline');
+    const sOut = stat(stats, 'Außen', 'mdi:thermometer');
+    const sTr = stat(stats, 'Entfeuchtung jetzt', 'mdi:water-minus-outline');
+    const sToday = stat(stats2, 'Heute', 'mdi:calendar-today');
+    const sWeek = stat(stats2, '7 Tage', 'mdi:calendar-week');
+    const sEff = stat(stats2, 'Wärmerückgewinnung', 'mdi:sync');
+    const sMode = stat(stats2, 'Betrieb', 'mdi:cog-outline');
+    const f1 = (e, d = 1, u) => { const n = num(g(e)); return n == null ? '–' : `${fmtNum(n, d)}${u ? ` ${u}` : ''}`; };
+    const live = () => {
+      const s = g(id);
+      if (!s) return;
+      const on = s.state === 'on'; const step = fanStep(s);
+      pwt.textContent = on ? 'Ausschalten' : 'Einschalten';
+      pw.classList.toggle('primary', !on);
+      if (s.attributes.percentage != null) slider.set(on ? s.attributes.percentage : 0, on ? `Stufe ${step}` : 'Aus');
+      if (presets) for (const b of presets.children) b.classList.toggle('sel', b.dataset.v === s.attributes.preset_mode);
+      tsub.textContent = [on ? 'läuft' : 'aus', s.attributes.preset_mode, step != null && on ? `Stufe ${step}` : null, g(k.mode) && ok(g(k.mode)) ? g(k.mode).state : null].filter(Boolean).join(' · ');
+      sHum.v.textContent = f1(k.humidity, 0, '%'); sHum.s.textContent = num(g(k.abs)) != null ? `${f1(k.abs, 1, 'g/m³')} Wasser` : '';
+      sTmp.v.textContent = f1(k.temperature, 1, '°C'); sTmp.s.textContent = 'Abluft';
+      sOut.v.textContent = f1(k.outdoor, 1, '°C'); sOut.s.textContent = num(g(k.supply_abs)) != null ? `Zuluft ${f1(k.supply_abs, 1, 'g/m³')}` : '';
+      const tr = num(g(k.transport));
+      sTr.v.textContent = tr == null ? '–' : `${fmtLitres(Math.abs(tr))}/Tag`;
+      sTr.s.textContent = tr == null ? '' : tr < 0 ? 'Feuchte geht raus' : tr > 0 ? 'Feuchte kommt rein' : 'ausgeglichen';
+      sEff.v.textContent = f1(k.efficiency, 0, '%'); sEff.s.textContent = 'Wärme bleibt im Raum';
+      const fr = g(k.frost) && g(k.frost).state === 'on'; const df = g(k.defrost) && g(k.defrost).state === 'on';
+      sMode.v.textContent = g(k.mode) && ok(g(k.mode)) ? g(k.mode).state : (s.attributes.preset_mode || '–');
+      sMode.s.textContent = fr ? 'Frostschutz aktiv' : df ? 'taut gerade ab' : '';
+    };
+    this.sheet = { el: bg, update: live };
+    live();
+    // Feuchte-Kurve 24 h
+    const now = Date.now(); const t0 = now - 86400000;
+    if (k.humidity) {
+      this.histOf(k.humidity, 24).then((pts) => {
+        if (!this.sheet || this.sheet.el !== bg) return;
+        const p = pts.map((x) => ({ t: x.t, v: Number(x.s) })).filter((x) => isFinite(x.v));
+        this.svgLine(chart, p, t0, now, '%', 'var(--blue)');
+      }).catch(() => { chart.textContent = 'Verlauf nicht verfügbar.'; });
+    } else { chartT.style.display = 'none'; chart.style.display = 'none'; }
+    // Entfeuchtung pro Tag aus der Langzeitstatistik (Stundenmittel g/Tag → g je Stunde)
+    if (k.transport) {
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      const from = new Date(midnight.getTime() - 13 * 86400000);
+      real.callWS({ type: 'recorder/statistics_during_period', start_time: from.toISOString(), period: 'hour', types: ['mean'], statistic_ids: [k.transport] }).then((r) => {
+        if (!this.sheet || this.sheet.el !== bg) return;
+        const rows = (r && r[k.transport]) || [];
+        const days = new Map();
+        for (const x of rows) {
+          if (typeof x.mean !== 'number') continue;
+          const t = typeof x.start === 'number' ? x.start : Date.parse(x.start);
+          const d = new Date(t); d.setHours(0, 0, 0, 0);
+          days.set(d.getTime(), (days.get(d.getTime()) || 0) + (-x.mean) / 24); // g je Stunde, positiv = entfeuchtet
+        }
+        const today = days.get(midnight.getTime()) || 0;
+        let week = 0; for (let i = 0; i < 7; i++) week += days.get(midnight.getTime() - i * 86400000) || 0;
+        sToday.v.textContent = fmtLitres(today); sToday.s.textContent = today >= 0 ? 'aus der Luft geholt' : 'Feuchte hereingebracht';
+        sWeek.v.textContent = fmtLitres(week); sWeek.s.textContent = `Ø ${fmtLitres(week / 7)}/Tag`;
+        bars.innerHTML = '';
+        const keys = []; for (let i = 13; i >= 0; i--) keys.push(midnight.getTime() - i * 86400000);
+        const vals = keys.map((t) => days.get(t) ?? null);
+        const mx = Math.max(1, ...vals.filter((v) => v != null).map((v) => Math.abs(v)));
+        keys.forEach((t, i) => {
+          const v = vals[i];
+          const c = mk('div', `bar${i === 13 ? ' today' : ''}`); const f = mk('i');
+          f.style.height = `${v == null ? 0 : Math.max(2, (Math.abs(v) / mx) * 72)}%`;
+          if (v != null && v < 0) f.style.background = 'var(--amber)';
+          c.title = `${new Date(t).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'numeric' })}: ${v == null ? 'keine Daten' : fmtLitres(v)}`;
+          c.append(mk('b', null, v == null ? '' : fmtNum(v / 1000, 1)), f, mk('span', null, new Date(t).toLocaleDateString(LOCALE, { weekday: 'narrow' })));
+          bars.appendChild(c);
+        });
+        note.textContent = 'Berechnet aus dem Feuchtetransport des Lüfters (Stundenmittel). Orange Balken: An dem Tag kam mehr Feuchte herein als hinaus.';
+      }).catch(() => { bars.textContent = 'Statistik nicht verfügbar.'; });
+    } else { barT.style.display = 'none'; bars.style.display = 'none'; sToday.v.textContent = sWeek.v.textContent = '–'; }
   }
 
   // --- Heizungsfenster: Temperaturen der letzten 24 h, Heizzeit, Sollwert ------------------
