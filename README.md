@@ -93,7 +93,8 @@ views:
 | `glance` | Kacheln, die immer oben in der Übersicht stehen („Auf einen Blick“), z. B. Haushaltsgeräte, Müll, Garage. Gleiche Einträge wie bei `items` |
 | `glance_title` | eigene Überschrift dafür |
 | `notices` | eigene Kapseln, siehe unten |
-| `compact_hide` | Kapseln, die in der kompakten Tablet-Ansicht wegfallen: `lights`, `heat`, `media`, `open`, `waste`, `notice`, `alarm` |
+| `compact_hide` | Kapseln, die in der kompakten Tablet-Ansicht wegfallen: `lights`, `heat`, `media`, `open`, `waste`, `notice`, `maint`, `alarm` |
+| `maintenance` | Wartungshinweise, siehe unten. `false` schaltet sie ab |
 
 Auf flachen Bildschirmen bis 720 px Höhe (Wandtablet) hat die Karte einen eigenen Scrollbereich in Bildschirmhöhe, weil manche Android-WebViews im Kiosk-Betrieb die Seite selbst nicht scrollen (abschaltbar mit `tablet_scroll: false`). Die Übersicht wird dort kompakt: Heizungsliste, „Alle Rollos“ und die 6-Tage-Vorhersage entfallen dort, damit alles ohne Scrollen passt.
 
@@ -109,6 +110,26 @@ Weitere Felder: `text`, `text2` (`since` für „seit …“, `state` für den Z
 notices:
   - { entity: input_boolean.post, state: "on", text: Post ist da, text2: since, icon: "mdi:mailbox-up-outline", tone: blue, reset: input_boolean.post }
   - { entity: sensor.muell_rest, contains: morgen, text: Morgen Restmüll raus, icon: "mdi:trash-can-outline", tone: green }
+```
+
+### Wartungshinweise (`overview.maintenance`)
+
+Die Karte durchsucht **alle** Entitäten in Home Assistant, nicht nur die im Dashboard, und fasst Wartungsbedarf in einer Kapsel „Wartung“ zusammen. Ein Tipp darauf öffnet eine Liste, ein Tipp auf einen Eintrag dessen Detailfenster.
+- **Batterie schwach:** Akku-Sensoren (`device_class: battery`, %) bis `battery` Prozent (Standard 20) und Batterie-Binärsensoren, die „schwach“ melden
+- **Störung:** Binärsensoren der Klasse `problem`, die an sind (z. B. Fehler oder Lebensende eines Rauchmelders)
+- **Offline:** Binärsensoren der Klasse `connectivity`, die aus sind
+- **Updates:** `update`-Entitäten mit neuer Version
+
+Als Name nimmt die Karte die Kachel desselben Geräts im Dashboard (z. B. „Flur EG“ statt der Batterie-Entität des Melders), sonst den Gerätenamen. Ausgeblendete Entitäten und Handys (Companion-App) zählen nicht mit.
+
+```yaml
+maintenance:
+  battery: 15            # Grenze in %, false = keine Batteriehinweise
+  problems: true
+  offline: true
+  updates: true
+  phones: false          # true = auch Akkus der Companion-App
+  exclude: [binary_sensor.alter_stecker_status, "update.nas_*"]
 ```
 
 ### `pages`
@@ -130,6 +151,8 @@ Ein Eintrag in `items` ist eine Entitäts-ID oder ein Objekt mit diesen Schlüss
 | `ambient: true` | Dauerlicht (z. B. Uhr, Deko). Zählt nicht als „Licht an“ und wird von „alle aus“ und vom Raumknopf nicht geschaltet |
 | `device_class` | Geräteklasse überschreiben, z. B. `smoke` für einen Melder ohne Klasse |
 | `unit` | Einheit für Sensoren ohne Einheit |
+| `digits` | Nachkommastellen bei Sensoren (Geldbeträge in € haben sonst 2) |
+| `unavailable_off` | Mediaplayer: „nicht erreichbar“ als „Aus“ zeigen. Bei Fernsehern (`device_class: tv`) ist das Standard, weil sie im Standby oft nicht erreichbar sind |
 | `alert_above` | Sensor-Kachel wird rot über diesem Wert |
 | `no_alert: true` | offene Tür oder offenes Tor nicht als Alarm werten |
 | `status` | bei Abdeckungen: Text-Sensor, der zusätzlich angezeigt wird (z. B. „Auto weg, Tor zu“) |

@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.3.2';
+const VERSION = '2.4.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -42,6 +42,9 @@ const powerW = (s) => {
   return u === 'kw' ? v * 1000 : v;
 };
 const nameOf = (s, id) => (s && s.attributes.friendly_name) || id;
+// Muster wie "sensor.*_akku" in einen regulären Ausdruck umwandeln
+const MAINT_KIND = { problem: ['Störung', 'mdi:alert-circle-outline'], battery: ['Batterie schwach', 'mdi:battery-alert-variant-outline'], offline: ['Offline', 'mdi:lan-disconnect'], update: ['Updates verfügbar', 'mdi:package-up'] };
+const globRe = (g) => new RegExp(`^${String(g).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`);
 const COMPACT = '(max-height: 720px) and (min-width: 700px)';
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const throttle = (fn, ms) => {
@@ -718,7 +721,8 @@ class SensorTile extends GenericTile {
     const unit = this.item.unit || (s && s.attributes.unit_of_measurement);
     this.el.classList.remove('on');
     if (n !== null && unit) {
-      const dp = s.attributes.display_precision ?? this.item.digits;
+      // Geldbeträge immer mit 2 Nachkommastellen
+      const dp = this.item.digits ?? s.attributes.display_precision ?? (['€', 'EUR', '$', 'CHF'].includes(unit) ? 2 : undefined);
       let txt;
       if (unit === 'W' || unit === 'kW') txt = fmtPower(unit === 'kW' ? n * 1000 : n);
       else txt = `${fmtNum(n, dp)} ${unit}`;
@@ -935,10 +939,12 @@ class MediaTile extends Tile {
   render(s) {
     const a = s ? s.attributes : {};
     const on = s && !['off', 'unavailable', 'unknown', 'standby'].includes(s.state);
-    this.el.classList.toggle('na', !ok(s));
+    // Fernseher (webOS u. a.) sind im Standby oft "nicht erreichbar": als "Aus" zeigen
+    const tvOff = !!s && s.state === 'unavailable' && (this.item.unavailable_off ?? a.device_class === 'tv');
+    this.el.classList.toggle('na', !ok(s) && !tvOff);
     this.el.classList.toggle('on', s && s.state === 'playing');
     this.title.textContent = on && a.media_title ? a.media_title : this.item.name || nameOf(s, this.id);
-    this.artist.textContent = on ? [a.media_artist || a.app_name || a.source, a.media_title ? this.item.name || nameOf(s, this.id) : STATE_DE[s.state] || s.state].filter(Boolean).join(' · ') : STATE_DE[s ? s.state : 'unknown'];
+    this.artist.textContent = on ? [a.media_artist || a.app_name || a.source, a.media_title ? this.item.name || nameOf(s, this.id) : STATE_DE[s.state] || s.state].filter(Boolean).join(' · ') : tvOff ? 'Aus' : STATE_DE[s ? s.state : 'unknown'];
     const pic = on && a.entity_picture;
     this.cover.style.backgroundImage = pic ? `url("${pic}")` : '';
     this.art.style.backgroundImage = pic ? `url("${pic}")` : '';
@@ -953,7 +959,7 @@ class MediaTile extends Tile {
     this.bPlay.style.display = sup & (1 | 16384) ? '' : 'none';
     this.vol.el.style.display = sup & 4 && on ? '' : 'none';
     if (a.volume_level != null) this.vol.set(a.volume_level * 100, `${Math.round(a.volume_level * 100)} %`);
-    this.pwr.style.display = sup & (128 | 256) ? '' : 'none';
+    this.pwr.style.display = sup & (128 | 256) && !tvOff ? '' : 'none';
   }
 }
 
@@ -1997,7 +2003,7 @@ class GlasDashboardCard extends HTMLElement {
     B.appendChild(lb);
     B.appendChild(mk('div', 'dsec', 'Am Tablet ausblenden'));
     const hide = new Set(ov.compact_hide || []);
-    for (const [k, t] of [['lights', 'Hinweis „Lichter an“'], ['heat', 'Hinweis „Heizungen heizen“'], ['media', 'Hinweis „Musik/TV läuft“'], ['open', 'Hinweis „offen“'], ['waste', 'Hinweis „Müll“'], ['notice', 'Eigene Hinweise (Post, Alarmanlage …)']]) {
+    for (const [k, t] of [['lights', 'Hinweis „Lichter an“'], ['heat', 'Hinweis „Heizungen heizen“'], ['media', 'Hinweis „Musik/TV läuft“'], ['open', 'Hinweis „offen“'], ['waste', 'Hinweis „Müll“'], ['notice', 'Eigene Hinweise (Post, Alarmanlage …)'], ['maint', 'Hinweis „Wartung“ (Batterien, Störungen, Updates)']]) {
       const cb = mk('input'); cb.type = 'checkbox'; cb.checked = hide.has(k);
       cb.addEventListener('change', () => { if (cb.checked) hide.add(k); else hide.delete(k); ov.compact_hide = [...hide]; });
       const l = mk('label', 'cbrow'); l.append(cb, mk('span', null, t)); B.appendChild(l);
@@ -3209,6 +3215,19 @@ class GlasDashboardCard extends HTMLElement {
       const names = due.filter((x) => x.d === d0).map((x) => x.name).join(', ');
       caps.push({ key: 'waste', tone: 'var(--green)', icon: 'mdi:trash-can-outline', t1: d0 === 0 ? `Heute Abholung: ${names}` : `Morgen Abholung: ${names}`, t2: d0 === 0 ? 'Tonnen sollten draußen stehen' : 'Heute Abend rausstellen' });
     }
+    // Wartung: schwache Batterien, Störungen, offline, Updates
+    const mt = this.maintItems();
+    if (mt.length) {
+      const other = mt.filter((x) => x.kind !== 'update');
+      const ups = mt.filter((x) => x.kind === 'update');
+      const n = other.length + (ups.length ? 1 : 0);
+      const parts = other.slice(0, 2).map((x) => `${x.name}: ${x.text}`);
+      if (other.length > 2) parts.push(`+${other.length - 2}`);
+      if (ups.length) parts.push(`${ups.length} ${ups.length === 1 ? 'Update' : 'Updates'}`);
+      caps.push({ key: 'maint', tone: 'var(--amber)', icon: other.some((x) => x.kind === 'battery') ? 'mdi:battery-alert-variant-outline' : 'mdi:wrench-outline',
+        t1: n === 1 && other.length ? `${other[0].name}: ${other[0].text}` : `Wartung: ${n} ${n === 1 ? 'Hinweis' : 'Hinweise'}`,
+        t2: n === 1 && other.length ? MAINT_KIND[other[0].kind][0] : parts.join(' · '), tap: () => this.maintSheet() });
+    }
     // Eigene Hinweise aus der Konfiguration
     for (const n of (this.config.overview && this.config.overview.notices) || []) {
       const s = H.states[n.entity];
@@ -3275,6 +3294,85 @@ class GlasDashboardCard extends HTMLElement {
     const h = Math.floor(m / 60);
     if (h < 24) return `${h} h ${m % 60 ? `${m % 60} min` : ''}`.trim();
     return `${Math.floor(h / 24)} Tagen`;
+  }
+
+  // Alle Entitäten in HA (nicht nur die im Dashboard) nach Wartungsbedarf durchsuchen.
+  // overview.maintenance: false schaltet ab, sonst { battery: 20, problems, offline, updates, phones, exclude: [...] }
+  maintItems() {
+    const H = this._hass;
+    const cfg = this.config.overview && this.config.overview.maintenance;
+    if (cfg === false || !H || !H.states) return [];
+    const m = cfg && typeof cfg === 'object' ? cfg : {};
+    const limit = m.battery ?? 20;
+    const excl = [].concat(m.exclude || []).map(globRe);
+    const ents = H.entities || {};
+    const out = [];
+    for (const [id, s] of Object.entries(H.states)) {
+      const e = ents[id] || {};
+      if (e.hidden || excl.some((r) => r.test(id))) continue;
+      if (m.phones !== true && e.platform === 'mobile_app') continue;
+      const d = domainOf(id); const dc = s.attributes.device_class;
+      let kind = null, text = '';
+      if (dc === 'battery' && limit !== false) {
+        const v = num(s);
+        if (d === 'sensor' && v !== null && v <= limit && s.attributes.unit_of_measurement === '%') { kind = 'battery'; text = `${fmtNum(v, 0)} %`; }
+        else if (d === 'binary_sensor' && s.state === 'on') { kind = 'battery'; text = 'Batterie schwach'; }
+      } else if (d === 'binary_sensor' && dc === 'problem' && s.state === 'on' && m.problems !== false) {
+        kind = 'problem'; text = /end_of_life|lebensende/i.test(id) ? 'Lebensende erreicht' : 'Störung';
+      } else if (d === 'binary_sensor' && dc === 'connectivity' && s.state === 'off' && m.offline !== false) {
+        kind = 'offline'; text = 'offline';
+      } else if (d === 'update' && s.state === 'on' && m.updates !== false) {
+        kind = 'update'; text = [s.attributes.installed_version, s.attributes.latest_version].filter(Boolean).join(' → ');
+      }
+      if (kind) out.push({ id, kind, text, name: kind === 'update' ? s.attributes.title || nameOf(s, id).replace(/[- ]?Update$/i, '') : this.maintName(id, s) });
+    }
+    const order = Object.keys(MAINT_KIND);
+    return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.name.localeCompare(b.name, 'de'));
+  }
+
+  // Name für einen Wartungshinweis: Kachel desselben Geräts im Dashboard, sonst Gerätename
+  maintName(id, s) {
+    const H = this._hass;
+    const ents = H.entities || {};
+    const devId = ents[id] && ents[id].device_id;
+    if (devId) {
+      if (!this._devTile || this._devTileSig !== this.config) {
+        this._devTile = {}; this._devTileSig = this.config;
+        for (const { it } of this.allItems()) {
+          const did = it.entity && ents[it.entity] && ents[it.entity].device_id;
+          if (did && !this._devTile[did]) this._devTile[did] = it.entity;
+        }
+      }
+      if (this._devTile[devId]) return this.shortName(this._devTile[devId]);
+      const dv = H.devices && H.devices[devId];
+      if (dv && (dv.name_by_user || dv.name)) return dv.name_by_user || dv.name;
+    }
+    return nameOf(s, id);
+  }
+
+  maintSheet() {
+    const dlg = this.dialog('Wartung', 'mdi:wrench-outline');
+    const render = () => {
+      dlg.body.innerHTML = '';
+      const items = this.maintItems();
+      if (!items.length) { dlg.body.appendChild(mk('div', 'quiet', 'Alles in Ordnung.')); return; }
+      for (const [kind, [title, icon]] of Object.entries(MAINT_KIND)) {
+        const list = items.filter((x) => x.kind === kind);
+        if (!list.length) continue;
+        const h = mk('div', 'dsec'); const hi = mk('ha-icon'); hi.setAttribute('icon', icon); hi.style.cssText = '--mdc-icon-size:16px;margin-right:6px';
+        h.append(hi, `${title} (${list.length})`);
+        const box = mk('div', 'sh-runs');
+        for (const x of list) {
+          const r = mk('div', 'sh-run'); r.style.cursor = 'pointer';
+          r.append(mk('b', null, x.name), mk('span', null, x.text));
+          r.addEventListener('click', () => this.moreInfo(x.id));
+          box.appendChild(r);
+        }
+        dlg.body.append(h, box);
+      }
+    };
+    render();
+    dlg.btn('Schließen', '', () => dlg.close());
   }
 
   renderCaps() {
