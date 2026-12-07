@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.3.1';
+const VERSION = '2.3.2';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -186,10 +186,10 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .w2 { grid-column: span 2; }
 .w3 { grid-column: span 3; }
 .wfull { grid-column: 1 / -1; }
-@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } .w3 { grid-column: span 2; } }
+@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .w3 { grid-column: span 2; } }
 
 /* Kachel */
-.tile { min-height: 118px; padding: 14px 14px 13px; display:flex; flex-direction:column; gap: 6px; cursor:pointer; user-select:none; -webkit-user-select:none;
+.tile { min-width: 0; min-height: 118px; padding: 14px 14px 13px; display:flex; flex-direction:column; gap: 6px; cursor:pointer; user-select:none; -webkit-user-select:none;
   transition: transform .35s cubic-bezier(.2,1.4,.4,1), box-shadow .3s, background .3s; touch-action: manipulation; }
 .tile:active { transform: scale(.975); }
 .tile .top { display:flex; align-items:flex-start; justify-content:space-between; gap: 8px; }
