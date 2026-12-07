@@ -41,17 +41,42 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
 
 ## Installation
 
-### Über den Marketplace
+### 1. Datei installieren
 
-1. Marketplace → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/jenswalit/ha-glas-dashboard`, Typ **Dashboard**. (In älteren Home-Assistant-Versionen heißt der Marketplace noch HACS, der Weg ist derselbe.)
-2. „Glas Dashboard“ suchen → **Herunterladen**. Der Marketplace trägt die Ressource ein.
-3. Neues Dashboard anlegen (Einstellungen → Dashboards → Dashboard hinzufügen → Neues Dashboard von Grund auf) → ⋮ → Bearbeiten → ⋮ → **Raw-Konfigurationseditor** → Inhalt von [`beispiel.yaml`](beispiel.yaml) einfügen und die Entitäten anpassen.
+**Über den Marketplace (empfohlen):** Marketplace → ⋮ → **Benutzerdefinierte Repositories** → `https://github.com/jenswalit/ha-glas-dashboard`, Typ **Dashboard** → „Glas Dashboard“ suchen → **Herunterladen**. Der Marketplace trägt die Ressource selbst ein. (In älteren Home-Assistant-Versionen heißt der Marketplace noch HACS, der Weg ist derselbe.)
 
-### Von Hand
+**Oder von Hand:** `ha-glas-dashboard.js` nach `/config/www/` kopieren, dann Einstellungen → Dashboards → ⋮ → Ressourcen → `/local/ha-glas-dashboard.js?v=1`, Typ **JavaScript-Modul**. Bei jedem Update die Zahl hinter `?v=` erhöhen.
 
-1. `ha-glas-dashboard.js` nach `/config/www/` kopieren.
-2. Einstellungen → Dashboards → ⋮ → Ressourcen → `/local/ha-glas-dashboard.js?v=1`, Typ **JavaScript-Modul**. Bei jedem Update die Zahl hinter `?v=` erhöhen.
-3. Dashboard anlegen wie oben.
+### 2. Dashboard anlegen (zwei Zeilen)
+
+Einstellungen → Dashboards → **Dashboard hinzufügen** → „Neues Dashboard von Grund auf“ → öffnen → ⋮ → Bearbeiten → ⋮ → **Raw-Konfigurationseditor**. Alles löschen, diese zwei Zeilen einfügen, speichern:
+
+```yaml
+strategy:
+  type: custom:glas-dashboard
+```
+
+Fertig. Die Karte baut sich ihre Seiten selbst aus den **Etagen und Bereichen** von Home Assistant:
+- eine Seite pro Etage, darin ein Abschnitt pro Bereich mit Licht, Schaltern, Rollos, Heizung, Medien, Kameras, Türen und Fenstern sowie der Raumtemperatur. Bereiche ohne Etage landen auf „Räume“.
+- eine Seite **Sicherheit** mit allen Türen, Fenstern, Rauch-, CO- und Wassermeldern, Schlössern und Kameras
+- in der Übersicht Wetter, Personen und Heizungen
+
+Damit das gut aussieht, sollten die Geräte in HA Bereichen zugeordnet sein und die Bereiche Etagen (Einstellungen → Bereiche, Etagen und Labels). Fehlt die Ebene einer Etage, leitet die Karte die Reihenfolge aus dem Namen ab (Keller, EG, OG, Dach). Ausgeblendete Entitäten, Diagnose-Entitäten und Handys erscheinen nicht.
+
+### 3. Anpassen
+
+Oben rechts auf den **Stift** tippen, dann **Speichern**. Damit wird der automatische Aufbau zu einer festen Konfiguration, die du frei bearbeiten kannst: Kacheln verschieben, umbenennen, entfernen, hinzufügen, Abschnitte ändern, Energie-Sensoren und Müll eintragen (siehe [Bearbeiten im Dashboard](#bearbeiten-im-dashboard)). Ohne Speichern bleibt das Dashboard automatisch und passt sich neuen Geräten von selbst an.
+
+Optionen gehen auch direkt in die Strategie, zum Beispiel:
+
+```yaml
+strategy:
+  type: custom:glas-dashboard
+  name: Alex
+  blur: false
+```
+
+**Andere Wege:** Die Karte lässt sich auch über „Karte hinzufügen“ → „Glas Dashboard“ in eine bestehende Ansicht setzen (am besten eine Ansicht vom Typ **Panel**). Wer alles selbst festlegen will, findet in [`beispiel.yaml`](beispiel.yaml) eine vollständige Konfiguration zum Einfügen in den Raw-Konfigurationseditor.
 
 ## Bearbeiten im Dashboard
 
@@ -66,7 +91,7 @@ Schalten ist im Bearbeiten-Modus gesperrt. Nicht-Admins sehen den Stift nicht. M
 
 ## Konfiguration
 
-Die Karte steht allein in einer **Panel-Ansicht**:
+Ohne `pages` baut sich die Karte automatisch auf (siehe Installation). Mit `pages` gilt nur, was eingetragen ist. Die Karte steht allein in einer **Panel-Ansicht**:
 
 ```yaml
 views:

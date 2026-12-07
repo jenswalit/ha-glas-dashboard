@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.4.0';
+const VERSION = '2.5.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -1270,6 +1270,81 @@ const TILE_FOR = (item) => {
   }[d] || GenericTile;
 };
 
+
+// ---------------------------------------------------------------------------
+// Automatischer Aufbau: ohne "pages" entstehen Seiten aus Etagen und Bereichen von HA
+// ---------------------------------------------------------------------------
+const AUTO_DOMAINS = ['light', 'switch', 'fan', 'cover', 'climate', 'water_heater', 'humidifier', 'media_player', 'vacuum', 'lock', 'valve', 'siren', 'camera', 'scene', 'alarm_control_panel', 'input_boolean'];
+const AUTO_BIN = ['door', 'window', 'garage_door', 'opening', 'smoke', 'carbon_monoxide', 'gas', 'moisture'];
+const SEC_BIN = { door: 'openings', window: 'openings', garage_door: 'openings', opening: 'openings', smoke: 'alarms', carbon_monoxide: 'alarms', gas: 'alarms', moisture: 'alarms' };
+const autoSig = (h) => [h.entities, h.areas, h.floors, h.devices].map((o) => Object.keys(o || {}).length).join('|') + `|${Object.keys(h.states || {}).length}`;
+
+function autoConfig(h, user) {
+  const ents = h.entities || {}; const devs = h.devices || {}; const areas = h.areas || {}; const floors = h.floors || {};
+  const areaOf = (id) => { const e = ents[id]; if (!e) return null; return e.area_id || (e.device_id && devs[e.device_id] && devs[e.device_id].area_id) || null; };
+  const usable = (id) => { const e = ents[id]; return !(e && (e.hidden || e.entity_category || e.platform === 'mobile_app')); };
+  const strip = (name, area) => (area && name && name.toLowerCase().startsWith(`${area.toLowerCase()} `) && name.length > area.length + 1 ? name.slice(area.length + 1) : null);
+  const order = (id) => { const d = domainOf(id); const i = AUTO_DOMAINS.indexOf(d); return i < 0 ? 50 : i; };
+  const byArea = {}; const sec = { openings: [], alarms: [], locks: [], cameras: [] };
+  const people = []; const climates = []; let weather = null;
+  for (const [id, s] of Object.entries(h.states || {})) {
+    const d = domainOf(id);
+    if (d === 'weather' && !weather) weather = id;
+    if (d === 'person' && (s.attributes.device_trackers || []).length) people.push(id);
+    if (!usable(id)) continue;
+    const dc = s.attributes.device_class;
+    let take = AUTO_DOMAINS.includes(d) || (d === 'binary_sensor' && AUTO_BIN.includes(dc));
+    if (d === 'climate' && ok(s)) climates.push(id);
+    if (d === 'binary_sensor' && SEC_BIN[dc]) sec[SEC_BIN[dc]].push(id);
+    if (d === 'lock' || d === 'alarm_control_panel') sec.locks.push(id);
+    if (d === 'camera') sec.cameras.push(id);
+    const a = areaOf(id);
+    if (!a || !areas[a]) continue;
+    const box = (byArea[a] = byArea[a] || { items: [], temp: null, hum: null });
+    if (d === 'sensor' && dc === 'temperature' && !box.temp) { box.temp = id; take = true; }
+    if (d === 'sensor' && dc === 'humidity' && !box.hum) { box.hum = id; take = true; }
+    if (take) box.items.push(id);
+  }
+  const mkItem = (id, areaName) => { const n = strip(nameOf(h.states[id], id), areaName); return n ? { entity: id, name: n } : id; };
+  const sectionFor = (a) => {
+    const box = byArea[a]; const area = areas[a];
+    if (!box || !box.items.length) return null;
+    const items = box.items.sort((x, y) => order(x) - order(y) || nameOf(h.states[x], x).localeCompare(nameOf(h.states[y], y), 'de')).slice(0, 30).map((id) => mkItem(id, area.name));
+    const sct = { id: `a-${a}`, title: area.name, icon: area.icon || 'mdi:texture-box', items };
+    const climate = box.items.find((id) => domainOf(id) === 'climate');
+    if (box.temp && !climate) sct.temp = box.temp;
+    return sct;
+  };
+  const pages = [];
+  // Ebene aus HA, sonst aus dem Namen geraten (Keller = -1, EG = 0, 1.OG = 1, Dach = 9)
+  const lvl = (f) => {
+    if (f.level != null) return f.level;
+    const n = f.name.toLowerCase();
+    if (/keller|untergeschoss|\bug\b|basement|cellar/.test(n)) return -1;
+    if (/dach|attic|loft/.test(n)) return 9;
+    const m = n.match(/(\d+)\s*\.?\s*(og|obergeschoss|etage|stock|floor)/);
+    if (m) return Number(m[1]);
+    if (/\bog\b|obergeschoss|upstairs/.test(n)) return 1;
+    if (/\beg\b|erdgeschoss|parterre|ground/.test(n)) return 0;
+    return 5;
+  };
+  // Reihenfolge: Erdgeschoss, darüber aufwärts, dann Keller
+  const fl = Object.values(floors).sort((x, y) => { const lx = lvl(x); const ly = lvl(y); return (lx < 0) - (ly < 0) || (lx < 0 ? ly - lx : lx - ly); });
+  const floorIcon = (f) => { const l = lvl(f); return f.icon || (l === 9 ? 'mdi:home-roof' : l >= -1 && l <= 3 ? `mdi:home-floor-${l < 0 ? 'negative-1' : l}` : 'mdi:home-outline'); };
+  for (const f of fl) {
+    const sections = Object.values(areas).filter((a) => a.floor_id === f.floor_id).sort((x, y) => x.name.localeCompare(y.name, 'de')).map((a) => sectionFor(a.area_id)).filter(Boolean);
+    if (sections.length) pages.push({ id: `f-${f.floor_id}`, name: f.name, icon: floorIcon(f), sections });
+  }
+  const loose = Object.values(areas).filter((a) => !a.floor_id || !floors[a.floor_id]).sort((x, y) => x.name.localeCompare(y.name, 'de')).map((a) => sectionFor(a.area_id)).filter(Boolean);
+  if (loose.length) pages.push({ id: 'raeume', name: fl.length ? 'Weitere Räume' : 'Räume', icon: 'mdi:sofa-outline', sections: loose });
+  const secSections = [
+    ['openings', 'Türen & Fenster', 'mdi:door'], ['alarms', 'Melder', 'mdi:smoke-detector-variant'], ['locks', 'Schlösser & Alarmanlage', 'mdi:shield-home-outline'], ['cameras', 'Kameras', 'mdi:cctv'],
+  ].filter(([k]) => sec[k].length).map(([k, title, icon]) => ({ id: `s-${k}`, title, icon, room: false, items: sec[k].slice(0, 40) }));
+  if (secSections.length) pages.push({ id: 'sicherheit', name: 'Sicherheit', icon: 'mdi:shield-home-outline', rooms: false, sections: secSections });
+  const overview = { ...(weather ? { weather } : {}), ...(climates.length ? { climate: climates.slice(0, 8) } : {}), ...(user.overview || {}) };
+  return { ...user, people: user.people || people, overview, pages, _auto: true };
+}
+
 // ---------------------------------------------------------------------------
 // Die Karte
 // ---------------------------------------------------------------------------
@@ -1283,8 +1358,12 @@ class GlasDashboardCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !Array.isArray(config.pages)) throw new Error('glas-dashboard-card: "pages" fehlt');
-    this.config = config;
+    if (!config) throw new Error('glas-dashboard-card: Konfiguration fehlt');
+    // Ohne "pages" baut die Karte ihre Seiten selbst aus Etagen und Bereichen auf
+    this._userCfg = config;
+    this._auto = !Array.isArray(config.pages);
+    this._autoSig = null;
+    this.config = this._auto ? { ...config, overview: config.overview || {}, pages: [], _auto: true } : config;
     this.built = false;
     this.dcMap = null;
     this._demo = null;
@@ -1298,6 +1377,10 @@ class GlasDashboardCard extends HTMLElement {
     this._hass = h;
     LOCALE = (h.locale && h.locale.language) || 'de-DE';
     if (!this.config) return;
+    if (this._auto && !this.editing && !this.config.demo_states) {
+      const sig = autoSig(real);
+      if (sig !== this._autoSig) { this._autoSig = sig; this.config = autoConfig(real, this._userCfg); this.built = false; this.dcMap = null; this._devTile = null; }
+    }
     if (first || !this.built) this.build();
     this.updateAll();
   }
@@ -1656,7 +1739,7 @@ class GlasDashboardCard extends HTMLElement {
       this.editBar = bar;
     }
     this.pageEl.appendChild(this.editBar);
-    this.toast('Bearbeiten: Änderungen werden erst mit „Speichern“ übernommen.');
+    this.toast(this.config._auto ? 'Automatisch aus den Bereichen erzeugt. „Speichern“ macht daraus eine feste Konfiguration, die du frei anpassen kannst.' : 'Bearbeiten: Änderungen werden erst mit „Speichern“ übernommen.');
     this.rerender();
   }
 
@@ -1695,9 +1778,16 @@ class GlasDashboardCard extends HTMLElement {
         }
       };
       for (const v of cur.views || []) { walk(v.cards); for (const sct of v.sections || []) walk(sct.cards); }
-      if (!hit) throw new Error('Karte im Dashboard nicht gefunden');
       const clean = JSON.parse(JSON.stringify(this.config));
-      hit.cards[hit.i] = clean;
+      delete clean._auto;
+      if (!hit && cur.strategy && cur.strategy.type === 'custom:glas-dashboard') {
+        // Dashboard aus der Strategie: ab jetzt eine feste Panel-Ansicht mit der Karte
+        delete cur.strategy;
+        cur.views = [{ title: 'Glas', path: 'glas', type: 'panel', cards: [clean] }];
+      } else {
+        if (!hit) throw new Error('Karte im Dashboard nicht gefunden');
+        hit.cards[hit.i] = clean;
+      }
       const key = `gd-backups-${url_path || 'lovelace'}`;
       let list = []; try { list = JSON.parse(LS.get(key, '[]')); } catch { list = []; }
       list.unshift({ at: Date.now(), config: backup }); list = list.slice(0, 5);
@@ -3339,7 +3429,7 @@ class GlasDashboardCard extends HTMLElement {
       if (!this._devTile || this._devTileSig !== this.config) {
         this._devTile = {}; this._devTileSig = this.config;
         for (const { it } of this.allItems()) {
-          const did = it.entity && ents[it.entity] && ents[it.entity].device_id;
+          const did = it.entity && it.name && ents[it.entity] && ents[it.entity].device_id;
           if (did && !this._devTile[did]) this._devTile[did] = it.entity;
         }
       }
@@ -3468,7 +3558,19 @@ class GlasDashboardCard extends HTMLElement {
   }
 }
 
+// In der Kartenauswahl: ohne Angaben baut sich die Karte selbst auf
+GlasDashboardCard.getStubConfig = () => ({});
 if (!customElements.get('glas-dashboard-card')) customElements.define('glas-dashboard-card', GlasDashboardCard);
+
+// Dashboard-Strategie: "strategy: { type: custom:glas-dashboard }" ergibt eine Panel-Ansicht mit der Karte.
+// Weitere Schlüssel der Strategie (name, blur, overview …) gehen an die Karte.
+class GlasDashboardStrategy extends HTMLElement {
+  static async generate(config) {
+    const { type, ...rest } = config || {};
+    return { title: 'Glas', views: [{ title: 'Glas', path: 'glas', type: 'panel', cards: [{ type: 'custom:glas-dashboard-card', ...rest }] }] };
+  }
+}
+if (!customElements.get('ll-strategy-dashboard-glas-dashboard')) customElements.define('ll-strategy-dashboard-glas-dashboard', GlasDashboardStrategy);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === 'glas-dashboard-card')) {
   window.customCards.push({ type: 'glas-dashboard-card', name: 'Glas Dashboard', description: 'Ganzes Dashboard im Glas-Stil, hell und dunkel' });
