@@ -30,7 +30,7 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
   - Licht mit Helligkeitsregler und Leuchtfarbe
   - Schalter, Eingabe-Schalter, Lüfter, Sirene, Schloss
   - Abdeckung (auf, stopp, zu), Klima (−/+ mit Ist- und Sollwert), Mediaplayer (Cover, Steuerung, Lautstärke)
-  - Sensor, Binärsensor (deutsche Zustände je Geräteklasse), Skript, Szene, Taste, Auswahl, Kamera, Alarmanlage
+  - Sensor, Binärsensor (deutsche Zustände je Geräteklasse), Skript, Szene, Taste, Auswahl, Zahl (−/+, z. B. Sollwerte einer Zentralheizung), Kamera, Alarmanlage
   - Haushaltsgerät („läuft seit …“, „fertig seit …“, Leistung)
   - Müll mit allen Tonnen und Tagen bis zur Abholung
   - Rollo über drei Skripte (auf, halb, zu)

@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -1114,6 +1114,57 @@ class SelectTile extends GenericTile {
   }
 }
 
+// Zahl (number / input_number), z. B. Sollwerte der Zentralheizung: Wert groß, −/+ in Schritten von `step`
+class NumberTile extends GenericTile {
+  constructor(card, item) {
+    super(card, item);
+    this.el.classList.add('climate', 'number', 'w2');
+    this.st.remove();
+    this.temps = mk('div', 'temps');
+    this.cur = mk('div', 'cur');
+    const set = mk('div', 'set noprop');
+    const minus = mk('button'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:minus'); minus.appendChild(mi);
+    const plus = mk('button'); const pi = mk('ha-icon'); pi.setAttribute('icon', 'mdi:plus'); plus.appendChild(pi);
+    set.append(minus, plus);
+    this.temps.append(this.cur, set);
+    this.el.appendChild(this.temps);
+    this.nm.style.marginTop = '8px';
+    this.pending = null;
+    const send = debounce(() => {
+      if (this.pending == null) return;
+      this.call(domainOf(this.id), 'set_value', { value: this.pending });
+      this.hold = Date.now() + 4000;
+    }, 900);
+    const step = (dir) => (e) => {
+      e.stopPropagation();
+      const s = this.s(); if (!ok(s)) return;
+      const a = s.attributes;
+      const stp = Number(this.item.step ?? a.step ?? 1) || 1;
+      const base = this.pending ?? num(s);
+      if (base == null) return;
+      const v = Math.min(a.max ?? 100, Math.max(a.min ?? 0, Math.round((base + dir * stp) * 100) / 100));
+      this.pending = v; this.show(v, s);
+      send();
+    };
+    minus.addEventListener('click', step(-1));
+    plus.addEventListener('click', step(1));
+  }
+  show(v, s) {
+    const unit = this.item.unit || (s && s.attributes.unit_of_measurement) || '';
+    const dp = String((s && s.attributes.step) ?? 1).includes('.') ? 1 : 0;
+    this.cur.innerHTML = '';
+    this.cur.append(v != null ? fmtNum(v, dp) : '–', mk('small', null, unit));
+  }
+  render(s) {
+    this.icon(this.ico, s);
+    this.nm.textContent = this.name(s);
+    this.el.classList.toggle('na', !ok(s));
+    if (!(this.hold && Date.now() < this.hold)) this.pending = null;
+    this.show(this.pending ?? num(s), s);
+    this.val.textContent = ok(s) ? '' : STATE_DE[s ? s.state : 'unknown'];
+  }
+}
+
 // Fremde Lovelace-Karte im Glasrahmen
 class CardHost extends Tile {
   constructor(card, item) {
@@ -1209,7 +1260,7 @@ const TILE_FOR = (item) => {
     light: LightTile, switch: ToggleTile, input_boolean: ToggleTile, fan: ToggleTile, siren: ToggleTile, lock: ToggleTile, humidifier: ToggleTile,
     sensor: SensorTile, binary_sensor: BinaryTile, script: ActionTile, scene: ActionTile, button: ActionTile, input_button: ActionTile,
     cover: CoverTile, climate: ClimateTile, water_heater: GenericTile, media_player: MediaTile, camera: CameraTile,
-    select: SelectTile, input_select: SelectTile,
+    select: SelectTile, input_select: SelectTile, number: NumberTile, input_number: NumberTile,
   }[d] || GenericTile;
 };
 
