@@ -171,7 +171,7 @@ Ein Tipp (oder bei schaltbaren Kacheln langes Drücken) öffnet statt des Home-A
 - **Rollos und Tore:** Öffnen, Stopp, Schließen, Position, Zeitleiste.
 - **Medien:** Cover, Steuerung, Lautstärke, Quellen.
 - **Kamera:** großes Livebild (alle 2 Sekunden neu).
-- **Szenen, Skripte, Tasten:** Ausführen. **Auswahlfelder:** Optionen als Knöpfe. **Zahlen:** Schieberegler.
+- **Szenen, Skripte, Tasten:** Ausführen. **Auswahlfelder:** Optionen als Knöpfe. **Zahlen:** Schieberegler mit −/+.
 - Alles andere: Zustand und letzte Änderungen.
 
 Unten führt „Mehr in Home Assistant“ zum normalen HA-Fenster. Mit `native_details: true` öffnet die Karte überall wieder das HA-Fenster.

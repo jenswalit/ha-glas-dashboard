@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.3.0';
+const VERSION = '2.3.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -2403,10 +2403,23 @@ class GlasDashboardCard extends HTMLElement {
     } else if (d === 'number' || d === 'input_number') {
       const a = (s0 && s0.attributes) || {};
       const r = mk('input', 'range'); r.type = 'range'; r.min = a.min ?? 0; r.max = a.max ?? 100; r.step = a.step ?? 1; r.value = s0 ? s0.state : 0;
-      const rv = mk('span', 'sh-setv', s0 ? s0.state : '');
-      r.addEventListener('input', () => { rv.textContent = r.value; });
+      const unit = a.unit_of_measurement || '';
+      const fmt = (v) => `${fmtNum(Number(v), String(a.step ?? 1).includes('.') ? 1 : 0)}${unit ? ` ${unit}` : ''}`;
+      const rv = mk('span', 'sh-setv', s0 ? fmt(s0.state) : '');
+      r.addEventListener('input', () => { rv.textContent = fmt(r.value); });
       r.addEventListener('change', () => call(d, 'set_value', { value: Number(r.value) }));
-      const rowr = mk('div', 'irow'); rowr.append(r, rv); ctl.appendChild(rowr);
+      // −/+ für feine Schritte, gesendet wird kurz nach dem letzten Tippen
+      const send = debounce(() => call(d, 'set_value', { value: Number(r.value) }), 900);
+      const btn = (icon, dir) => {
+        const x = mk('button', 'roundbtn'); const i = mk('ha-icon'); i.setAttribute('icon', icon); x.appendChild(i);
+        x.addEventListener('click', () => {
+          const stp = Number(a.step ?? 1) || 1;
+          const v = Math.min(Number(r.max), Math.max(Number(r.min), Math.round((Number(r.value) + dir * stp) * 100) / 100));
+          r.value = v; rv.textContent = fmt(v); send();
+        });
+        return x;
+      };
+      const rowr = mk('div', 'irow'); rowr.append(btn('mdi:minus', -1), r, btn('mdi:plus', 1), rv); ctl.appendChild(rowr);
     }
     if (!ctl.children.length) ctl.style.display = 'none';
     // Live-Werte
