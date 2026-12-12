@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.8.0';
+const VERSION = '2.8.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -2383,6 +2383,7 @@ class GlasDashboardCard extends HTMLElement {
 
   // --- Drehen: Kachel dreht sich um und wird zum Infofenster ---------------------
   // Nur transform und opacity werden animiert (läuft auf der Grafikkarte), Unschärfe ist währenddessen aus.
+  // Bei genau ±90° steht die Fläche hochkant und wird sonst als senkrechter Strich gezeichnet, deshalb dort opacity 0.
   markOrigin(el) { this._origin = { el, t: performance.now() }; }
 
   flipGeo(R, T, rot) {
@@ -2418,8 +2419,8 @@ class GlasDashboardCard extends HTMLElement {
     const f = { bg, box, dim, tile, restore };
     this._flip = f;
     dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D, easing: 'ease-out' });
-    const a1 = ghost.animate([{ transform: this.flipGeo(O, O, 0) }, { transform: this.flipGeo(O, M, 90) }], { duration: D / 2, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' });
-    const a2 = box.animate([{ transform: this.flipGeo(F, M, -90) }, { transform: this.flipGeo(F, F, 0) }], { duration: D / 2, delay: D / 2, easing: 'cubic-bezier(.1,.4,.55,1)', fill: 'backwards' });
+    const a1 = ghost.animate([{ transform: this.flipGeo(O, O, 0), opacity: 1 }, { opacity: 1, offset: 0.94 }, { transform: this.flipGeo(O, M, 90), opacity: 0 }], { duration: D / 2, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' });
+    const a2 = box.animate([{ transform: this.flipGeo(F, M, -90), opacity: 0 }, { opacity: 1, offset: 0.06 }, { transform: this.flipGeo(F, F, 0), opacity: 1 }], { duration: D / 2, delay: D / 2, easing: 'cubic-bezier(.1,.4,.55,1)', fill: 'backwards' });
     a1.onfinish = () => ghost.remove();
     a2.onfinish = () => { if (this._flip === f) bg.classList.remove('flipping'); };
   }
@@ -2436,8 +2437,8 @@ class GlasDashboardCard extends HTMLElement {
     const ghost = this.flipGhost(tile, O); bg.appendChild(ghost);
     tile.style.visibility = 'hidden';
     dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D, easing: 'ease-in', fill: 'forwards' });
-    box.animate([{ transform: this.flipGeo(F, F, 0) }, { transform: this.flipGeo(F, M, -90) }], { duration: D / 2, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' });
-    const a = ghost.animate([{ transform: this.flipGeo(O, M, 90) }, { transform: this.flipGeo(O, O, 0) }], { duration: D / 2, delay: D / 2, easing: 'cubic-bezier(.1,.4,.55,1)', fill: 'both' });
+    box.animate([{ transform: this.flipGeo(F, F, 0), opacity: 1 }, { opacity: 1, offset: 0.94 }, { transform: this.flipGeo(F, M, -90), opacity: 0 }], { duration: D / 2, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' });
+    const a = ghost.animate([{ transform: this.flipGeo(O, M, 90), opacity: 0 }, { opacity: 1, offset: 0.06 }, { transform: this.flipGeo(O, O, 0), opacity: 1 }], { duration: D / 2, delay: D / 2, easing: 'cubic-bezier(.1,.4,.55,1)', fill: 'both' });
     a.onfinish = () => { restore(); bg.remove(); };
     setTimeout(() => { if (bg.isConnected) { restore(); bg.remove(); } }, D + 400);
   }
