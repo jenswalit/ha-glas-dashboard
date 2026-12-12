@@ -164,7 +164,11 @@ Ein Tippen auf eine Kachel mit `clients` öffnet die Liste der gerade verbundene
 ```yaml
 network:
   ap_names: { "f0:9f:c2:00:00:01": AP Erdgeschoss, "24:5a:4c:00:00:02": AP Dachboden }
+  dhcp: sensor.router_dhcp_leases          # optional: Hostnamen aus DHCP (Attribut Leases/leases)
+  names: { "aa:bb:cc:dd:ee:ff": Echo Küche, 192.168.1.50: Drucker }   # optional: eigene Namen nach MAC oder IP
 ```
+
+Reihenfolge für den Namen: eigener Name, Name des Trackers, Hostname, DHCP-Hostname, Hersteller („Gerät von Amazon“), sonst „Unbekanntes Gerät“. Geräte ohne echten Namen stehen am Ende der Liste und zeigen ihre MAC-Adresse.
 
 Ohne eigene Texte zeigen `update`-Kacheln „Update verfügbar · Version“ oder „Aktuell“, Zeitstempel erscheinen als „heute 06:11“, und Rohwerte wie `online`, `up` oder `connected` werden übersetzt.
 

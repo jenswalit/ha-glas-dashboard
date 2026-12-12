@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.6.0';
+const VERSION = '2.6.1';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -82,6 +82,12 @@ const BIN = {
 // Rohwerte von Text-Sensoren (z. B. OPNsense, WireGuard), wenn HA selbst nichts übersetzt
 const SENSOR_DE = { online: 'Online', offline: 'Offline', up: 'Aktiv', down: 'Ausgefallen', connected: 'Verbunden', disconnected: 'Getrennt', ok: 'OK', error: 'Fehler' };
 const BAND = { ng: '2,4 GHz', na: '5 GHz', '6e': '6 GHz' };
+// Herstellername aus der MAC-Kennung kürzen: "Amazon Technologies Inc." -> "Amazon"
+const cleanOui = (o) => {
+  let t = String(o || '').trim();
+  for (let i = 0; i < 4; i++) t = t.replace(/[,.\s]*\b(inc|ltd|co|corp|corporation|gmbh|ag|llc|limited|technologies|technology|tech|electronics|international)\b\.?[,.\s]*$/i, '').trim();
+  return t.replace(/[,.\s]+$/, '');
+};
 const hitState = (v, st) => v != null && [].concat(v).map(String).includes(String(st));
 const STATE_DE = {
   on: 'An', off: 'Aus', open: 'Offen', closed: 'Zu', opening: 'Öffnet', closing: 'Schließt',
@@ -3467,6 +3473,26 @@ class GlasDashboardCard extends HTMLElement {
   // Quelle sind die device_tracker der UniFi-Integration (auch versteckte), Attribute essid, ap_mac, radio, ip.
   wifiClients(f) {
     const H = this._hass; const out = [];
+    const net = this.config.network || {};
+    const own = {};
+    for (const [k, v] of Object.entries(net.names || {})) own[String(k).toLowerCase()] = v;
+    // Hostnamen aus DHCP (z. B. OPNsense, Attribut Leases/leases mit mac, address, hostname)
+    const dhcp = {};
+    for (const did of [].concat(net.dhcp || [])) {
+      const ds = H.states[did]; if (!ds) continue;
+      for (const l of ds.attributes.Leases || ds.attributes.leases || []) {
+        if (!l || !l.hostname) continue;
+        if (l.mac) dhcp[String(l.mac).toLowerCase()] = l.hostname;
+        if (l.address) dhcp[l.address] = dhcp[l.address] || l.hostname;
+      }
+    }
+    const nameFor = (a, id) => {
+      const mac = String(a.mac || '').toLowerCase();
+      const n = own[mac] || own[a.ip] || a.friendly_name || a.host_name || a.hostname || dhcp[mac] || dhcp[a.ip];
+      if (n && n.toLowerCase() !== mac) return { name: n, guessed: false };
+      const o = cleanOui(a.oui);
+      return { name: o ? `Gerät von ${o}` : 'Unbekanntes Gerät', guessed: true };
+    };
     for (const [id, s] of Object.entries(H.states)) {
       if (!id.startsWith('device_tracker.') || s.state !== 'home') continue;
       const a = s.attributes;
@@ -3478,8 +3504,8 @@ class GlasDashboardCard extends HTMLElement {
     // dasselbe Gerät mit mehreren Trackern (gleiche MAC) nur einmal
     const seen = new Set();
     return out.filter((x) => { const k = x.a.mac || x.id; if (seen.has(k)) return false; seen.add(k); return true; })
-      .map((x) => ({ ...x, name: x.a.friendly_name || x.a.host_name || x.a.hostname || x.a.mac || x.id }))
-      .sort((x, y) => x.name.localeCompare(y.name, 'de'));
+      .map((x) => ({ ...x, ...nameFor(x.a, x.id) }))
+      .sort((x, y) => (x.guessed - y.guessed) || x.name.localeCompare(y.name, 'de'));
   }
 
   clientsSheet(it, countId) {
@@ -3500,7 +3526,7 @@ class GlasDashboardCard extends HTMLElement {
         const ap = a.ap_mac && (apNames[String(a.ap_mac).toLowerCase()] || apNames[a.ap_mac]);
         const parts = [
           a.host_name && a.host_name !== name ? a.host_name : null,
-          a.ip, BAND[a.radio] || null,
+          a.ip, x.guessed ? a.mac : null, BAND[a.radio] || null,
           f.ssid ? null : a.essid,
           f.ap ? null : ap,
           a.is_guest ? 'Gast' : null,
