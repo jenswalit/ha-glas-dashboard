@@ -228,6 +228,12 @@ Beim Bayernlüfter genügt `device` (die Kennung aus den Entitätsnamen). Die Se
 
 Ein Tipp auf Sonne, Haus, Netz oder Akku in „Energie jetzt“ öffnet ein Fenster mit den Werten jetzt, heute, 7 und 30 Tage und einem Balkendiagramm über 14 Tage. Netz zeigt Bezug und Einspeisung, Akku zeigt geladen, entladen und den Wirkungsgrad. Haus wird wie im Energie-Dashboard von HA berechnet: Sonne + Netzbezug + Akku entladen − Einspeisung − Akku geladen. Welche Zähler gelten, liest die Karte aus den Energie-Einstellungen von HA. Sensor-Kacheln öffnen dasselbe Fenster mit `sheet: pv | home | grid | bat`.
 
+## Drehen beim Antippen
+
+Wird eine Kachel angetippt, dreht sie sich um und gleitet dabei zur Mitte. Ihre Rückseite ist das Infofenster. Beim Schließen dreht sie sich zurück an ihren Platz. Animiert werden nur Position und Drehung (läuft auf der Grafikkarte), die Unschärfe ist währenddessen kurz aus. Bei „Bewegung reduzieren“ entfällt die Drehung. Abschalten mit `flip: false`, Dauer mit `flip_ms` (Standard 560).
+
+Fremde Karten (`type: card`) stehen ohne eigenen Kasten im Glasrahmen. Unschärfe, Muster und Einblend-Animationen, die ein Theme (z. B. über card-mod) auf `ha-card` legt, werden dort abgeschaltet.
+
 ## Detailfenster im Glas-Stil
 
 Ein Tipp (oder bei schaltbaren Kacheln langes Drücken) öffnet statt des Home-Assistant-Fensters ein eigenes Detailfenster:

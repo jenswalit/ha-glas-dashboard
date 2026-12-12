@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.6.1';
+const VERSION = '2.7.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -366,7 +366,20 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .room .lbtn { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display:grid; place-items:center; background: var(--well); }
 .room .lbtn ha-icon { --mdc-icon-size: 18px; }
 
-.cardhost { padding: 8px; overflow:hidden; }
+.cardhost { padding: 8px; overflow:hidden;
+  --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none;
+  --ha-card-border-width: 0px; --ha-card-border-color: transparent; --ha-card-backdrop-filter: none;
+  --primary-text-color: var(--fg); --secondary-text-color: var(--fg2); --ha-card-header-color: var(--fg);
+  --ha-card-header-font-size: 17px; --divider-color: var(--edge2); }
+.cardhost > * { background: transparent; }
+/* Kachel dreht sich zum Infofenster */
+.sheet-bg.flip { background: transparent; animation: none; }
+.sheet-bg.flip > .flip-dim { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(20,12,6,.38); pointer-events: none; }
+.sheet-bg.flip > .sheet { position: relative; z-index: 1; }
+.flip-ghost { position: fixed !important; margin: 0 !important; z-index: 2; pointer-events: none; transform-origin: 50% 50%; }
+.sheet-bg.flipping .glass, .sheet-bg.flipping .sheet, .flip-ghost { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.sheet-bg.flipping .flip-ghost { background: var(--glass-strong); }
+.sheet-bg.flipping .sheet, .flip-ghost { backface-visibility: hidden; -webkit-backface-visibility: hidden; will-change: transform; }
 /* Bearbeiten */
 .editing .now-row, .editing .room .lbtn, .editing .rollo-all { pointer-events: none; opacity: .55; }
 .ed { outline: 2px dashed color-mix(in srgb, var(--fg) 30%, transparent); outline: 2px dashed rgba(127,127,127,.5); outline-offset: -2px; }
@@ -566,7 +579,7 @@ class Tile {
       timer = setTimeout(() => {
         if (this.card.editing) return;
         if (Date.now() - (this.card._scrollAt || 0) < 700) return; // beim Scrollen kein Detailfenster
-        long = true; this.card.moreInfo(this.id);
+        long = true; this.card.markOrigin(this.el); this.card.moreInfo(this.id);
       }, 520);
     });
     const cancel = () => clearTimeout(timer);
@@ -574,11 +587,12 @@ class Tile {
     el.addEventListener('pointerup', cancel);
     el.addEventListener('pointerleave', cancel);
     el.addEventListener('pointercancel', cancel);
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); if (!long) this.card.moreInfo(this.id); long = true; });
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); if (!long) { this.card.markOrigin(this.el); this.card.moreInfo(this.id); } long = true; });
     el.addEventListener('click', (e) => {
       if (this.card.editing) return;
       if (e.target.closest('.noprop')) return;
       if (long) { long = false; return; }
+      this.card.markOrigin(this.el);
       tap(e);
     });
   }
@@ -1212,6 +1226,16 @@ class CardHost extends Tile {
         this.inner = helpers.createCardElement(item.card);
         if (this.hass) this.inner.hass = this.hass;
         this.el.appendChild(this.inner);
+        // Themes (z. B. über card-mod) legen oft eigene Unschärfe, Muster oder Animation auf ha-card.
+        // Im Glasrahmen wirkt das wie eine aufgelegte Scheibe, deshalb hier abschalten.
+        const fix = () => {
+          const sr = this.inner && this.inner.shadowRoot;
+          if (!sr || sr.querySelector('style[data-glas]')) return;
+          const st = document.createElement('style'); st.setAttribute('data-glas', '');
+          st.textContent = 'ha-card { background: transparent !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0 !important; animation: none !important; filter: none !important; }';
+          sr.appendChild(st);
+        };
+        [0, 300, 1500, 5000].forEach((t) => setTimeout(fix, t));
       } catch (e) { this.el.textContent = `Karte konnte nicht geladen werden: ${e.message || e}`; }
     })();
   }
@@ -1887,7 +1911,7 @@ class GlasDashboardCard extends HTMLElement {
     head.append(ic, ttl, close);
     const body = mk('div', 'dbody'); const foot = mk('div', 'dfoot');
     box.append(head, body, foot);
-    this.setScroller(); this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg); this.flipIn(bg);
     this.sheet = { el: bg };
     const btn = (text, cls, fn) => { const x = mk('button', `dbtn ${cls || ''}`, text); x.addEventListener('click', fn); foot.appendChild(x); return x; };
     return { body, foot, btn, close: () => this.closeSheet() };
@@ -2237,8 +2261,76 @@ class GlasDashboardCard extends HTMLElement {
 
   // --- Verbrauchsfenster für Haushaltsgeräte ------------------------------------
   closeSheet() {
-    if (this.sheet) { this.sheet.el.remove(); this.sheet = null; }
+    if (this.sheet) {
+      const old = this.sheet; this.sheet = null;
+      const f = this._flip; this._flip = null;
+      if (f && f.bg === old.el) {
+        // Öffnet gleich danach ein neues Fenster (z. B. „Verlauf“), ohne Rückdrehung schließen
+        queueMicrotask(() => { if (this.sheet) { old.el.remove(); f.restore(); } else this.flipOut(f); });
+      } else old.el.remove();
+    }
     if (this._escKey) { window.removeEventListener('keydown', this._escKey); this._escKey = null; }
+  }
+
+  // --- Drehen: Kachel dreht sich um und wird zum Infofenster ---------------------
+  // Nur transform und opacity werden animiert (läuft auf der Grafikkarte), Unschärfe ist währenddessen aus.
+  markOrigin(el) { this._origin = { el, t: performance.now() }; }
+
+  flipGeo(R, T, rot) {
+    const dx = (T.left + T.width / 2) - (R.left + R.width / 2);
+    const dy = (T.top + T.height / 2) - (R.top + R.height / 2);
+    return `perspective(1600px) translate3d(${dx}px, ${dy}px, 0) scale(${T.width / R.width}, ${T.height / R.height}) rotateY(${rot}deg)`;
+  }
+
+  flipGhost(tile, R) {
+    const g = tile.cloneNode(true);
+    const src = tile.querySelectorAll('ha-state-icon');
+    g.querySelectorAll('ha-state-icon').forEach((x, i) => { if (src[i]) { x.hass = src[i].hass; x.stateObj = src[i].stateObj; } });
+    g.classList.add('flip-ghost');
+    g.style.left = `${R.left}px`; g.style.top = `${R.top}px`; g.style.width = `${R.width}px`; g.style.height = `${R.height}px`;
+    g.style.animation = 'none'; g.style.transition = 'none';
+    return g;
+  }
+
+  flipIn(bg) {
+    const o = this._origin; this._origin = null;
+    const box = bg.querySelector('.sheet');
+    if (!o || performance.now() - o.t > 800 || !o.el.isConnected || !box || !box.animate) return;
+    if (this.config.flip === false || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const O = o.el.getBoundingClientRect(); const F = box.getBoundingClientRect();
+    if (!O.width || !O.height || !F.width || !F.height) return;
+    const M = { left: (O.left + F.left) / 2, top: (O.top + F.top) / 2, width: (O.width + F.width) / 2, height: (O.height + F.height) / 2 };
+    const D = this.config.flip_ms || 560;
+    const dim = mk('div', 'flip-dim');
+    bg.classList.add('flip', 'flipping'); bg.insertBefore(dim, bg.firstChild);
+    const ghost = this.flipGhost(o.el, O); bg.appendChild(ghost);
+    const tile = o.el; tile.style.visibility = 'hidden';
+    const restore = () => { tile.style.visibility = ''; };
+    const f = { bg, box, dim, tile, restore };
+    this._flip = f;
+    dim.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D, easing: 'ease-out' });
+    const a1 = ghost.animate([{ transform: this.flipGeo(O, O, 0) }, { transform: this.flipGeo(O, M, 90) }], { duration: D / 2, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' });
+    const a2 = box.animate([{ transform: this.flipGeo(F, M, -90) }, { transform: this.flipGeo(F, F, 0) }], { duration: D / 2, delay: D / 2, easing: 'cubic-bezier(.1,.4,.55,1)', fill: 'backwards' });
+    a1.onfinish = () => ghost.remove();
+    a2.onfinish = () => { if (this._flip === f) bg.classList.remove('flipping'); };
+  }
+
+  flipOut(f) {
+    const { bg, box, dim, tile, restore } = f;
+    if (!tile.isConnected || !box.animate) { bg.remove(); restore(); return; }
+    const O = tile.getBoundingClientRect(); const F = box.getBoundingClientRect();
+    if (!O.width || !F.width) { bg.remove(); restore(); return; }
+    const M = { left: (O.left + F.left) / 2, top: (O.top + F.top) / 2, width: (O.width + F.width) / 2, height: (O.height + F.height) / 2 };
+    const D = (this.config.flip_ms || 560) * 0.85;
+    bg.classList.add('flipping'); bg.style.pointerEvents = 'none';
+    tile.style.visibility = '';
+    const ghost = this.flipGhost(tile, O); bg.appendChild(ghost);
+    tile.style.visibility = 'hidden';
+    dim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D, easing: 'ease-in', fill: 'forwards' });
+    box.animate([{ transform: this.flipGeo(F, F, 0) }, { transform: this.flipGeo(F, M, -90) }], { duration: D / 2, easing: 'cubic-bezier(.45,0,.9,.6)', fill: 'forwards' });
+    const a = ghost.animate([{ transform: this.flipGeo(O, M, 90) }, { transform: this.flipGeo(O, O, 0) }], { duration: D / 2, delay: D / 2, easing: 'cubic-bezier(.1,.4,.55,1)', fill: 'both' });
+    a.onfinish = () => { restore(); bg.remove(); };
+    setTimeout(() => { if (bg.isConnected) { restore(); bg.remove(); } }, D + 400);
   }
 
   applianceSheet(it) {
@@ -2272,7 +2364,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
     more.addEventListener('click', () => { const id = it.energy || it.power; this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, grid, runs, chartT, chart, more);
-    this.setScroller(); this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg); this.flipIn(bg);
     const kwh = (v, d = 2) => (v === null || v === undefined ? '–' : `${fmtNum(v, d)} kWh`);
     const live = () => {
       const s = this.st(it.entity);
@@ -2473,7 +2565,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:open-in-new'); more.append(mo, 'Mehr in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, ctl, stats, chartT, chart, list, more);
-    this.setScroller(); this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg); this.flipIn(bg);
     const call = (dom, svc, data = {}) => H.callService(dom, svc, { entity_id: id, ...data }).catch((err) => this.toast(`Fehler: ${err.message || err}`));
     const bigBtn = (label, icon, fn, cls) => { const b = mk('button', `dbtn ${cls || ''}`); const i = mk('ha-icon'); i.setAttribute('icon', icon); b.append(i, label); b.addEventListener('click', fn); ctl.appendChild(b); return b; };
     const stat = (lab, icon) => { const x = mk('div', 'estat'); const k = mk('div', 'k'); const kk = mk('ha-icon'); kk.setAttribute('icon', icon); k.append(kk, lab); const v = mk('div', 'v', '…'); const sub = mk('div', 's'); x.append(k, v, sub); stats.appendChild(x); return { v, s: sub }; };
@@ -2662,7 +2754,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:open-in-new'); more.append(mo, 'Mehr in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, ctl, stats, stats2, chartT, chart, barT, bars, note, more);
-    this.setScroller(); this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg); this.flipIn(bg);
     const call = (dom, svc, data = {}) => H.callService(dom, svc, { entity_id: id, ...data }).catch((err) => this.toast(`Fehler: ${err.message || err}`));
     // Steuerung: Ein/Aus, Stufe, Betriebsart
     const pw = mk('button', 'dbtn big'); const pwi = mk('ha-icon'); pwi.setAttribute('icon', 'mdi:power'); const pwt = mk('span'); pw.append(pwi, pwt);
@@ -2803,7 +2895,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mo = mk('ha-icon'); mo.setAttribute('icon', 'mdi:tune-variant'); more.append(mo, 'Einstellungen in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(id); });
     box.append(head, grid, info, chartT, legend, svgBox, barT, chart, more);
-    this.setScroller(); this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg); this.flipIn(bg);
     const live = () => {
       const s = this.st(id); const a = s ? s.attributes : {};
       if (!(hold && Date.now() < hold)) pending = null;
@@ -2990,7 +3082,7 @@ class GlasDashboardCard extends HTMLElement {
     const more = mk('button', 'chipbtn'); const mi = mk('ha-icon'); mi.setAttribute('icon', 'mdi:chart-line'); more.append(mi, 'Verlauf in Home Assistant');
     more.addEventListener('click', () => { this.closeSheet(); this.haMoreInfo(entity || KIND.ent); });
     box.append(head, grid, info, chartT, legend, chart, more);
-    this.setScroller(); this.pageEl.appendChild(bg);
+    this.setScroller(); this.pageEl.appendChild(bg); this.flipIn(bg);
     const live = () => {
       const w = powerW(this.st(KIND.ent));
       if (kind === 'bat') {
