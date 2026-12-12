@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.5.0';
+const VERSION = '2.6.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -79,6 +79,10 @@ const BIN = {
   lock: ['Offen', 'Verriegelt', true], tamper: ['Manipulation', 'OK', true],
 };
 
+// Rohwerte von Text-Sensoren (z. B. OPNsense, WireGuard), wenn HA selbst nichts übersetzt
+const SENSOR_DE = { online: 'Online', offline: 'Offline', up: 'Aktiv', down: 'Ausgefallen', connected: 'Verbunden', disconnected: 'Getrennt', ok: 'OK', error: 'Fehler' };
+const BAND = { ng: '2,4 GHz', na: '5 GHz', '6e': '6 GHz' };
+const hitState = (v, st) => v != null && [].concat(v).map(String).includes(String(st));
 const STATE_DE = {
   on: 'An', off: 'Aus', open: 'Offen', closed: 'Zu', opening: 'Öffnet', closing: 'Schließt',
   playing: 'Spielt', paused: 'Pause', idle: 'Bereit', standby: 'Standby', buffering: 'Lädt',
@@ -600,17 +604,35 @@ class GenericTile extends Tile {
   tap() { this.card.moreInfo(this.id); }
   stateText(s) {
     if (!s) return 'fehlt';
-    if (STATE_DE[s.state] && domainOf(this.id) !== 'sensor') return STATE_DE[s.state];
-    if (this.hass.formatEntityState) { try { return this.hass.formatEntityState(s); } catch { /* weiter */ } }
-    return STATE_DE[s.state] || s.state;
+    const map = this.item.states;
+    if (map && map[s.state] != null) return String(map[s.state]);
+    const d = domainOf(this.id);
+    if (d === 'update' && (s.state === 'on' || s.state === 'off')) {
+      return s.state === 'on' ? ['Update verfügbar', s.attributes.latest_version].filter(Boolean).join(' · ') : 'Aktuell';
+    }
+    if (STATE_DE[s.state] && d !== 'sensor') return STATE_DE[s.state];
+    if (s.attributes.device_class === 'timestamp' && ok(s)) {
+      const at = new Date(s.state);
+      if (!isNaN(at)) return this.card.when(at);
+    }
+    let t = null;
+    if (this.hass.formatEntityState) { try { t = this.hass.formatEntityState(s); } catch { /* weiter */ } }
+    if (t && t !== s.state) return t;
+    return STATE_DE[s.state] || SENSOR_DE[String(s.state).toLowerCase()] || t || s.state;
   }
-  isOn(s) { return s && ['on', 'open', 'playing', 'home', 'unlocked', 'cleaning'].includes(s.state); }
+  isOn(s) {
+    if (!s) return false;
+    if (this.item.on_state != null) return hitState(this.item.on_state, s.state);
+    return ['on', 'open', 'playing', 'home', 'unlocked', 'cleaning'].includes(s.state);
+  }
   render(s) {
     this.icon(this.ico, s);
     this.nm.textContent = this.name(s);
     this.st.textContent = this.stateText(s);
     this.el.classList.toggle('na', !ok(s));
-    this.el.classList.toggle('on', this.isOn(s));
+    const alert = !!(s && this.item.alert_state != null && hitState(this.item.alert_state, s.state));
+    this.el.classList.toggle('alert', alert);
+    this.el.classList.toggle('on', !alert && this.isOn(s));
   }
 }
 
@@ -710,6 +732,7 @@ class Slider {
 
 class SensorTile extends GenericTile {
   tap() {
+    if (this.item.clients) return this.card.clientsSheet(this.item, this.id);
     const kind = this.item.sheet;
     const e = this.card.config.overview && this.card.config.overview.energy;
     if (kind && e) this.card.energySheet(kind, e, this.id);
@@ -719,7 +742,7 @@ class SensorTile extends GenericTile {
     super.render(s);
     const n = num(s);
     const unit = this.item.unit || (s && s.attributes.unit_of_measurement);
-    this.el.classList.remove('on');
+    if (this.item.on_state == null) this.el.classList.remove('on');
     if (n !== null && unit) {
       // Geldbeträge immer mit 2 Nachkommastellen
       const dp = this.item.digits ?? s.attributes.display_precision ?? (['€', 'EUR', '$', 'CHF'].includes(unit) ? 2 : undefined);
@@ -3438,6 +3461,64 @@ class GlasDashboardCard extends HTMLElement {
       if (dv && (dv.name_by_user || dv.name)) return dv.name_by_user || dv.name;
     }
     return nameOf(s, id);
+  }
+
+  // --- WLAN-Geräte: wer ist gerade verbunden? -------------------------------------
+  // Quelle sind die device_tracker der UniFi-Integration (auch versteckte), Attribute essid, ap_mac, radio, ip.
+  wifiClients(f) {
+    const H = this._hass; const out = [];
+    for (const [id, s] of Object.entries(H.states)) {
+      if (!id.startsWith('device_tracker.') || s.state !== 'home') continue;
+      const a = s.attributes;
+      if (!a.essid) continue;
+      if (f.ssid && !hitState(f.ssid, a.essid)) continue;
+      if (f.ap && !hitState(String(f.ap).toLowerCase(), String(a.ap_mac || '').toLowerCase())) continue;
+      out.push({ id, s, a });
+    }
+    // dasselbe Gerät mit mehreren Trackern (gleiche MAC) nur einmal
+    const seen = new Set();
+    return out.filter((x) => { const k = x.a.mac || x.id; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((x) => ({ ...x, name: x.a.friendly_name || x.a.host_name || x.a.hostname || x.a.mac || x.id }))
+      .sort((x, y) => x.name.localeCompare(y.name, 'de'));
+  }
+
+  clientsSheet(it, countId) {
+    const f = it.clients === true ? {} : it.clients;
+    const apNames = (this.config.network && this.config.network.ap_names) || {};
+    const s0 = this._hass.states[countId];
+    const dlg = this.dialog(it.name || nameOf(s0, countId), it.icon || 'mdi:wifi');
+    const render = () => {
+      dlg.body.innerHTML = '';
+      const list = this.wifiClients(f);
+      const total = num(this._hass.states[countId]);
+      const box = mk('div', 'sh-runs');
+      if (!list.length) box.appendChild(mk('div', 'quiet', 'Keine Geräte mit Namen gefunden.'));
+      for (const x of list) {
+        const a = x.a;
+        const r = mk('div', 'sh-run'); r.style.cursor = 'pointer';
+        const name = x.name;
+        const ap = a.ap_mac && (apNames[String(a.ap_mac).toLowerCase()] || apNames[a.ap_mac]);
+        const parts = [
+          a.host_name && a.host_name !== name ? a.host_name : null,
+          a.ip, BAND[a.radio] || null,
+          f.ssid ? null : a.essid,
+          f.ap ? null : ap,
+          a.is_guest ? 'Gast' : null,
+          `seit ${this.when(new Date(x.s.last_changed))}`,
+        ].filter(Boolean);
+        r.append(mk('b', null, name), mk('span', null, parts.join(' · ')));
+        r.addEventListener('click', () => this.moreInfo(x.id));
+        box.appendChild(r);
+      }
+      const head = mk('div', 'dsec', total !== null && total !== list.length ? `${list.length} von ${total} Geräten mit Namen` : `${list.length} Geräte`);
+      dlg.body.append(head, box);
+      if (total !== null && total > list.length) {
+        dlg.body.appendChild(mk('div', 'quiet', `${total - list.length} weitere ohne Tracker in Home Assistant (neue Geräte legt UniFi abgeschaltet an).`));
+      }
+    };
+    render();
+    dlg.btn('Verlauf', '', () => this.entitySheet(countId, it));
+    dlg.btn('Schließen', '', () => dlg.close());
   }
 
   maintSheet() {

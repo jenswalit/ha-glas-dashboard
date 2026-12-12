@@ -157,6 +157,17 @@ maintenance:
   exclude: [binary_sensor.alter_stecker_status, "update.nas_*"]
 ```
 
+### WLAN-Geräte (`clients`)
+
+Ein Tippen auf eine Kachel mit `clients` öffnet die Liste der gerade verbundenen WLAN-Geräte mit IP, Band (2,4/5 GHz), Access Point und „seit“. Quelle sind die `device_tracker` der UniFi-Integration (Attribute `essid`, `ap_mac`, `radio`, `ip`). Versteckte Tracker zählen mit, abgeschaltete nicht. Damit die Liste vollständig ist, die Tracker in HA einschalten (gern versteckt). Namen der Access Points:
+
+```yaml
+network:
+  ap_names: { "f0:9f:c2:00:00:01": AP Erdgeschoss, "24:5a:4c:00:00:02": AP Dachboden }
+```
+
+Ohne eigene Texte zeigen `update`-Kacheln „Update verfügbar · Version“ oder „Aktuell“, Zeitstempel erscheinen als „heute 06:11“, und Rohwerte wie `online`, `up` oder `connected` werden übersetzt.
+
 ### `pages`
 
 Jede Seite hat `id`, `name`, `icon` und `sections`. `rooms: false` blendet ihre Abschnitte in der Raumübersicht aus.
@@ -181,6 +192,10 @@ Ein Eintrag in `items` ist eine Entitäts-ID oder ein Objekt mit diesen Schlüss
 | `alert_above` | Sensor-Kachel wird rot über diesem Wert |
 | `no_alert: true` | offene Tür oder offenes Tor nicht als Alarm werten |
 | `status` | bei Abdeckungen: Text-Sensor, der zusätzlich angezeigt wird (z. B. „Auto weg, Tor zu“) |
+| `states` | eigene Texte für Zustände, z. B. `{ "0": Nicht verbunden, "1": Verbunden }` |
+| `on_state` | Zustand (oder Liste), bei dem die Kachel hervorgehoben wird, z. B. `online` |
+| `alert_state` | Zustand (oder Liste), bei dem die Kachel rot wird, z. B. `[offline, down]` |
+| `clients` | bei Zähl-Sensoren für WLAN-Geräte: Tippen zeigt die verbundenen Geräte. `true` (alle), `{ ssid: X-Net }` oder `{ ap: "f0:9f:…" }` (MAC des Access Points) |
 
 Sonderformen:
 
