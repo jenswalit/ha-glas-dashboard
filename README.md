@@ -230,7 +230,13 @@ Ein Tipp auf Sonne, Haus, Netz oder Akku in „Energie jetzt“ öffnet ein Fens
 
 ## Drehen beim Antippen
 
-Wird eine Kachel angetippt, dreht sie sich um und gleitet dabei zur Mitte. Ihre Rückseite ist das Infofenster. Beim Schließen dreht sie sich zurück an ihren Platz. Animiert werden nur Position und Drehung (läuft auf der Grafikkarte), die Unschärfe ist währenddessen kurz aus. Bei „Bewegung reduzieren“ entfällt die Drehung. Abschalten mit `flip: false`, Dauer mit `flip_ms` (Standard 560).
+Jede Glasfläche dreht sich beim Antippen um und gleitet dabei zur Mitte, ihre Rückseite ist das passende Fenster. Beim Schließen dreht sie sich zurück an ihren Platz.
+
+- **Schaltbare Kacheln** (Licht, Schalter, Szene, Skript): Das runde Symbol schaltet wie bisher, der Rest der Kachel dreht sie zum Infofenster (dort gibt es auch Ein/Aus). Mit `icon_tap: false` schaltet wieder die ganze Kachel.
+- **Raumkarten** in der Übersicht drehen sich zum Raumfenster mit allen Kacheln des Raums und dem Knopf „Zum Raum“. `room_tap: go` springt wie früher direkt zum Raum.
+- **Fremde Karten** (Diagramme, Markdown) drehen sich zu einer großen Ansicht. Legende, Links und Knöpfe der Karte behalten ihre Funktion. Abschalten mit `card_tap: false`.
+- **Rollo-Kacheln** drehen sich zu einem Fenster mit großen Knöpfen Auf/Halb/Zu.
+- **Kapseln** (z. B. „3 Lichter an“ zeigt die Lichter), Energie-Werte, Wetter und Personen öffnen ihr Fenster ebenfalls mit Drehung. Animiert werden nur Position und Drehung (läuft auf der Grafikkarte), die Unschärfe ist währenddessen kurz aus. Bei „Bewegung reduzieren“ entfällt die Drehung. Abschalten mit `flip: false`, Dauer mit `flip_ms` (Standard 560).
 
 Fremde Karten (`type: card`) stehen ohne eigenen Kasten im Glasrahmen. Unschärfe, Muster und Einblend-Animationen, die ein Theme (z. B. über card-mod) auf `ha-card` legt, werden dort abgeschaltet.
 

@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -373,6 +373,14 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
   --ha-card-header-font-size: 17px; --divider-color: var(--edge2); }
 .cardhost > * { background: transparent; }
 /* Kachel dreht sich zum Infofenster */
+.sheet.wide { width: 920px; }
+.sheet .grid { margin-top: 2px; }
+.rollo-ctl .dbtn { flex: 1 1 120px; justify-content: center; }
+.cardhost { cursor: pointer; }
+.cardhost.big { padding: 0; cursor: default; overflow: visible; }
+.tile.icontap .ico { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+.tile.icontap .ico:active { transform: scale(.9); }
+@media (hover: hover) { .tile.icontap .ico:hover { box-shadow: 0 0 0 3px var(--edge2), 0 0 0 1px var(--edge); } }
 .sheet-bg.flip { background: transparent; animation: none; }
 .sheet-bg.flip > .flip-dim { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(20,12,6,.38); pointer-events: none; }
 .sheet-bg.flip > .sheet { position: relative; z-index: 1; }
@@ -588,11 +596,14 @@ class Tile {
     el.addEventListener('pointerleave', cancel);
     el.addEventListener('pointercancel', cancel);
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); if (!long) { this.card.markOrigin(this.el); this.card.moreInfo(this.id); } long = true; });
+    if (this.iconTap) el.classList.add('icontap');
     el.addEventListener('click', (e) => {
       if (this.card.editing) return;
       if (e.target.closest('.noprop')) return;
       if (long) { long = false; return; }
       this.card.markOrigin(this.el);
+      // Schaltbare Kacheln: Symbol schaltet, der Rest dreht die Kachel zum Infofenster
+      if (this.iconTap && this.card.config.icon_tap !== false && !e.target.closest('.ico')) { this.card.moreInfo(this.id); return; }
       tap(e);
     });
   }
@@ -657,6 +668,7 @@ class GenericTile extends Tile {
 }
 
 class ToggleTile extends GenericTile {
+  get iconTap() { return true; }
   constructor(card, item) { super(card, item); this.el.classList.add('switch'); }
   tap() {
     const s = this.s(); if (!ok(s)) return;
@@ -679,6 +691,7 @@ class ToggleTile extends GenericTile {
 }
 
 class LightTile extends GenericTile {
+  get iconTap() { return true; }
   constructor(card, item) {
     super(card, item);
     this.el.classList.add('light');
@@ -795,6 +808,7 @@ class BinaryTile extends GenericTile {
 }
 
 class ActionTile extends GenericTile {
+  get iconTap() { return true; }
   tap() {
     const d = domainOf(this.id);
     this.flash();
@@ -806,7 +820,7 @@ class ActionTile extends GenericTile {
   render(s) {
     super.render(s);
     const d = domainOf(this.id);
-    this.st.textContent = d === 'script' && s && s.state === 'on' ? 'Läuft …' : this.item.hint || 'Tippen zum Starten';
+    this.st.textContent = d === 'script' && s && s.state === 'on' ? 'Läuft …' : this.item.hint || (this.card.config.icon_tap !== false ? 'Symbol tippen zum Starten' : 'Tippen zum Starten');
     this.el.classList.toggle('on', d === 'script' && s && s.state === 'on');
   }
 }
@@ -839,7 +853,7 @@ class RolloTile extends Tile {
     };
     b('mdi:arrow-up', item.up, 'Auf'); b('mdi:arrow-collapse-vertical', item.half, 'Halb'); b('mdi:arrow-down', item.down, 'Zu');
     this.el.append(top, this.nm, btns);
-    this.bindPress(this.el, () => {});
+    this.bindPress(this.el, () => this.card.rolloSheet(item));
     this.ents = [item.up, item.half, item.down].filter(Boolean);
   }
   update() {
@@ -1215,11 +1229,25 @@ class NumberTile extends GenericTile {
 }
 
 // Fremde Lovelace-Karte im Glasrahmen
+// Themes (z. B. über card-mod) legen oft eigene Unschärfe, Muster oder Animation auf ha-card.
+// Im Glasrahmen wirkt das wie eine aufgelegte Scheibe, deshalb dort abschalten.
+const glassifyCard = (inner) => {
+  const fix = () => {
+    const sr = inner && inner.shadowRoot;
+    if (!sr || sr.querySelector('style[data-glas]')) return;
+    const st = document.createElement('style'); st.setAttribute('data-glas', '');
+    st.textContent = 'ha-card { background: transparent !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0 !important; animation: none !important; filter: none !important; }';
+    sr.appendChild(st);
+  };
+  [0, 300, 1500, 5000].forEach((t) => setTimeout(fix, t));
+};
+
 class CardHost extends Tile {
   constructor(card, item) {
     super(card, item);
     this.el = mk('div', `glass cardhost ${item.wide === false ? '' : 'wfull'}`);
     this.inner = null;
+    this.bindFlip();
     this.ready = (async () => {
       try {
         const helpers = await window.loadCardHelpers();
@@ -1228,18 +1256,24 @@ class CardHost extends Tile {
         this.el.appendChild(this.inner);
         // Themes (z. B. über card-mod) legen oft eigene Unschärfe, Muster oder Animation auf ha-card.
         // Im Glasrahmen wirkt das wie eine aufgelegte Scheibe, deshalb hier abschalten.
-        const fix = () => {
-          const sr = this.inner && this.inner.shadowRoot;
-          if (!sr || sr.querySelector('style[data-glas]')) return;
-          const st = document.createElement('style'); st.setAttribute('data-glas', '');
-          st.textContent = 'ha-card { background: transparent !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: none !important; border: 0 !important; animation: none !important; filter: none !important; }';
-          sr.appendChild(st);
-        };
-        [0, 300, 1500, 5000].forEach((t) => setTimeout(fix, t));
+        glassifyCard(this.inner);
       } catch (e) { this.el.textContent = `Karte konnte nicht geladen werden: ${e.message || e}`; }
     })();
   }
   update() { if (this.inner && this.inner.hass !== this.hass) this.inner.hass = this.hass; }
+  bindFlip() {
+    this.el.addEventListener('click', (e) => {
+      if (this.card.editing || this.card.config.card_tap === false) return;
+      // Bedienelemente der Karte selbst (Legende, Links, Knöpfe) behalten ihre Funktion
+      const own = e.composedPath().some((n) => n === this.el ? false : n.nodeType === 1 && (
+        /^(A|BUTTON|INPUT|SELECT|TEXTAREA|HA-ICON-BUTTON|HA-BUTTON|MWC-BUTTON|HA-SWITCH|HA-SLIDER)$/.test(n.tagName)
+        || (n.getAttribute && n.getAttribute('role') === 'button')
+        || (n.classList && [...n.classList].some((c) => /legend/i.test(c)))));
+      if (own) return;
+      this.card.markOrigin(this.el);
+      this.card.cardSheet(this.item);
+    });
+  }
 }
 
 // Lüftung / Luftentfeuchter (z. B. Bayernlüfter): Raumfeuchte groß, Stufe, Entfeuchtung pro Tag
@@ -1570,6 +1604,12 @@ class GlasDashboardCard extends HTMLElement {
     if (hide.length) style.textContent += `@media (max-height: 720px) and (min-width: 700px) { ${hide.map((k) => `.cap.k-${k}`).join(', ')} { display: none !important; } .quiet { display: none; } }`;
     this.pageEl = mk('div', 'page');
     this.pageEl.lang = 'de';
+    this.pageEl.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || !t.closest || t.closest('.sheet-bg')) return;
+      const o = t.closest('.tile, .cap, .room, .estat, .person, .glass');
+      if (o) this.markOrigin(o);
+    }, true);
     const bg = mk('div', 'bg'); bg.append(mk('div', 'sky'), mk('div', 'sun'));
     this.pageEl.appendChild(bg);
     const wrap = mk('div', 'wrap');
@@ -2270,6 +2310,75 @@ class GlasDashboardCard extends HTMLElement {
       } else old.el.remove();
     }
     if (this._escKey) { window.removeEventListener('keydown', this._escKey); this._escKey = null; }
+  }
+
+  // --- Fenster mit Kacheln (Raum, Lichter), Rollo und großer Karte ------------------
+  itemFor(id) {
+    for (const { it } of this.allItems()) if (it && it.entity === id) return it;
+    return null;
+  }
+
+  tilesSheet(title, icon, items, extra) {
+    const dlg = this.dialog(title, icon);
+    const box = dlg.body.parentNode; box.classList.add('wide');
+    const grid = mk('div', 'grid');
+    const tiles = [];
+    for (const it of items) {
+      const T = TILE_FOR(it); const t = new T(this, it);
+      const o = typeof it === 'string' ? {} : it;
+      if (o.size === 2) t.el.classList.add('w2');
+      if (o.size === 'full') t.el.classList.add('wfull');
+      grid.appendChild(t.el); tiles.push(t);
+    }
+    if (!items.length) grid.appendChild(mk('div', 'quiet', 'Nichts eingetragen.'));
+    dlg.body.appendChild(grid);
+    const live = () => tiles.forEach((t) => { try { t.update(); } catch (e) { /* egal */ } });
+    live();
+    if (this.sheet) this.sheet.update = live;
+    if (extra) dlg.btn(extra[0], '', extra[1]);
+    dlg.btn('Schließen', '', () => dlg.close());
+  }
+
+  roomSheet(page, sec) {
+    this.tilesSheet(sec.title || 'Raum', sec.icon || 'mdi:door', sec.items || [], ['Zum Raum', () => { this.closeSheet(); this.go(page.id, sec.id); }]);
+  }
+
+  rolloSheet(it) {
+    const dlg = this.dialog(it.name || 'Rollo', it.icon || 'mdi:roller-shade');
+    const ctl = mk('div', 'sh-ctl rollo-ctl');
+    const b = (label, icon, ent) => {
+      if (!ent) return;
+      const x = mk('button', 'dbtn big'); const i = mk('ha-icon'); i.setAttribute('icon', icon); x.append(i, label);
+      x.addEventListener('click', () => { this._hass.callService('script', 'turn_on', { entity_id: ent }).catch((err) => this.toast(`Fehler: ${err.message || err}`)); this.toast(`${it.name || 'Rollo'}: ${label}`); });
+      ctl.appendChild(x);
+    };
+    b('Auf', 'mdi:arrow-up', it.up); b('Halb', 'mdi:arrow-collapse-vertical', it.half); b('Zu', 'mdi:arrow-down', it.down);
+    dlg.body.appendChild(ctl);
+    const last = [it.up, it.half, it.down].filter(Boolean).map((e) => this._hass.states[e]).filter((x) => x && x.attributes.last_triggered)
+      .sort((a, c) => new Date(c.attributes.last_triggered) - new Date(a.attributes.last_triggered))[0];
+    if (last) dlg.body.appendChild(mk('div', 'quiet', `Zuletzt: ${nameOf(last, last.entity_id)} · ${this.when(new Date(last.attributes.last_triggered))}`));
+    dlg.btn('Schließen', '', () => dlg.close());
+  }
+
+  cardSheet(item) {
+    const c = item.card || {};
+    const dlg = this.dialog(c.title || item.name || 'Karte', item.icon || (/graph|statistic|history/.test(c.type || '') ? 'mdi:chart-line' : 'mdi:card-text-outline'));
+    const box = dlg.body.parentNode; box.classList.add('wide');
+    const host = mk('div', 'cardhost big');
+    dlg.body.appendChild(host);
+    let inner = null;
+    (async () => {
+      try {
+        const helpers = await window.loadCardHelpers();
+        const cfg = { ...c }; delete cfg.title;
+        inner = helpers.createCardElement(cfg);
+        inner.hass = this._hass;
+        host.appendChild(inner);
+        glassifyCard(inner);
+      } catch (e) { host.textContent = `Karte konnte nicht geladen werden: ${e.message || e}`; }
+    })();
+    if (this.sheet) this.sheet.update = () => { if (inner && inner.hass !== this._hass) inner.hass = this._hass; };
+    dlg.btn('Schließen', '', () => dlg.close());
   }
 
   // --- Drehen: Kachel dreht sich um und wird zum Infofenster ---------------------
@@ -3215,7 +3324,7 @@ class GlasDashboardCard extends HTMLElement {
     }
     const rs = mk('div', 'rs');
     el.append(rt, rs);
-    el.addEventListener('click', () => this.go(page.id, sec.id));
+    el.addEventListener('click', () => (this.editing || this.config.room_tap === 'go' ? this.go(page.id, sec.id) : this.roomSheet(page, sec)));
     const temp = sec.temp || ids.find((e) => domainOf(e) === 'climate');
     this.tiles.push({ update: () => {
       const on = lights.filter((x) => this.st(x) && this.st(x).state === 'on').length;
@@ -3398,6 +3507,7 @@ class GlasDashboardCard extends HTMLElement {
     const lights = ids.filter((id) => domainOf(id) === 'light' && !amb.has(id) && H.states[id] && H.states[id].state === 'on');
     if (lights.length) {
       caps.push({ key: 'lights', tone: 'var(--amber)', icon: 'mdi:lightbulb-on', t1: `${lights.length} ${lights.length === 1 ? 'Licht' : 'Lichter'} an`, t2: lights.slice(0, 3).map((x) => this.shortName(x)).join(', ') + (lights.length > 3 ? ` +${lights.length - 3}` : ''),
+        tap: () => this.tilesSheet(`${lights.length} ${lights.length === 1 ? 'Licht' : 'Lichter'} an`, 'mdi:lightbulb-on', lights.map((id) => this.itemFor(id) || id)),
         btn: { icon: 'mdi:power', run: () => { if (this.confirm('lights-off', 'Nochmal tippen: alle Lichter aus')) H.callService('light', 'turn_off', { entity_id: lights }); } } });
     }
     // Medien
@@ -3689,6 +3799,7 @@ class GlasDashboardCard extends HTMLElement {
         el.appendChild(b);
       }
       if (c.tap) el.addEventListener('click', c.tap);
+      else if (/^[a-z_]+\.[a-z0-9_]+$/.test(c.key) && this._hass.states[c.key]) el.addEventListener('click', () => this.moreInfo(c.key));
       this.nowRow.appendChild(el);
     }
   }
