@@ -33,6 +33,7 @@ Ein ganzes Dashboard als **eine Karte**: Glasflächen, ein langsam wanderndes Li
   - Sensor, Binärsensor (deutsche Zustände je Geräteklasse), Skript, Szene, Taste, Auswahl, Zahl (−/+, z. B. Sollwerte einer Zentralheizung), Kamera, Alarmanlage
   - Haushaltsgerät („läuft seit …“, „fertig seit …“, Leistung)
   - Müll mit allen Tonnen und Tagen bis zur Abholung
+  - WLAN-Access-Point (Geräte, Zustand und Firmware auf einer Kachel)
   - Rollo über drei Skripte (auf, halb, zu)
   - beliebige andere Lovelace-Karte im Glasrahmen
 - **Lange drücken** oder Rechtsklick öffnet bei jeder Kachel das Detailfenster von Home Assistant.
@@ -210,6 +211,7 @@ Sonderformen:
 - { type: waste, name: Müll, entities: [ { entity: sensor.restmuell, name: Restmüll }, { entity: sensor.bio, name: Bio } ] }
 - { type: card, card: { type: entities, entities: [sun.sun] } }
 - { type: vent, entity: fan.lueftung, device: C04E301A9D58, name: Luftentfeuchter }
+- { type: ap, entity: sensor.ap_flur_clients, name: AP Flur }
 ```
 
 Mit `show_days: 1` zeigt die Müll-Kachel nur Tonnen, die heute oder morgen abgeholt werden. Steht nichts an, verschwindet sie (außer mit `hide_empty: false`). Bei `waste` errechnet die Karte die Tage bis zur Abholung aus den Datums-Attributen (Waste Collection Schedule), aus `daysTo` oder aus Texten wie „morgen“ oder „in 5 Tagen“. Ist eine Abholung heute oder morgen, erscheint zusätzlich eine Kapsel in der Übersicht.
@@ -223,6 +225,10 @@ Bei `appliance` zeigt `entity` an, ob das Gerät läuft („an“), `done` melde
 **Lüftung / Luftentfeuchter (`vent`)**, zum Beispiel ein Bayernlüfter: Die Kachel zeigt die Raumfeuchte groß, dazu Temperatur, absolute Feuchte, Betriebsart und Stufe sowie „trocknet ≈ 0,7 l/Tag“ und die Außentemperatur. Ab `warn_above` (Standard 65 %) wird die Feuchte orange, ab `alert_above` (Standard 75 %) rot. Ein Tippen öffnet ein Fenster mit Ein/Aus, Stufe, Betriebsart (Preset), allen Messwerten, der Feuchte der letzten 24 Stunden und der entfeuchteten Wassermenge pro Tag (heute, 7 Tage, Balken über 14 Tage, aus der Langzeitstatistik).
 
 Beim Bayernlüfter genügt `device` (die Kennung aus den Entitätsnamen). Die Sensoren werden dann automatisch gefunden. Für andere Geräte lassen sie sich einzeln angeben: `humidity`, `temperature`, `abs`, `supply_abs`, `outdoor`, `transport` (g/Tag, negativ = Feuchte geht hinaus), `efficiency`, `mode`, `frost`, `defrost`.
+
+**WLAN-Access-Point (`ap`)**, zum Beispiel von UniFi: Eine Kachel pro Access Point statt einzelner Kacheln für Geräte, Zustand und Firmware. Groß steht die Zahl der verbundenen Geräte, darunter „Verbunden“ mit grünem Punkt und „Firmware 6.8.2 aktuell“. Ist der Access Point getrennt, wird die Kachel rot („Getrennt seit …“). Gibt es neue Firmware, steht dort orange „Update auf …“. Ein Tippen öffnet ein Fenster mit Zustand, Firmware, Laufzeit, CPU, Speicher, IP- und MAC-Adresse und der Liste der verbundenen Geräte (wie bei `clients`).
+
+`entity` ist der Zähl-Sensor des Access Points (bei UniFi `sensor.<ap>_clients`). Die übrigen Entitäten sucht die Karte über das Gerät in Home Assistant. Sie lassen sich auch einzeln angeben: `state`, `firmware`, `uptime`, `cpu`, `memory`, `tracker` (für IP und MAC) und `mac`.
 
 ## Energiefenster
 

@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.8.1';
+const VERSION = '2.9.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -235,6 +235,18 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .tile.vent.on .ico ha-icon, .tile.vent.on .ico ha-state-icon { animation: spin var(--spin, 3s) linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .tile.vent .ico ha-icon { animation: none !important; } }
+.tile.ap { --tint: var(--teal); --glow: rgba(42,161,152,.45); }
+.tile.ap .vbig { display:flex; align-items:baseline; gap: 8px; margin-top: auto; }
+.tile.ap .vbig b { font-size: 26px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.tile.ap .vbig span { font-size: 14px; color: var(--fg2); font-weight: 600; }
+.tile.ap .name { margin-top: 0; }
+.tile.ap .state { display:flex; flex-wrap: wrap; gap: 3px 14px; white-space: normal; overflow: visible; color: var(--fg2); font-weight: 600; }
+.tile.ap.alert .state { color: var(--fg2); font-weight: 600; }
+.aprow > span { display:inline-flex; align-items:center; gap: 6px; white-space: nowrap; }
+.aprow > span > i { width: 8px; height: 8px; border-radius: 50%; background: var(--fg3); flex: 0 0 auto; }
+.aprow > span.good > i { background: var(--green); }
+.aprow > span.warn { color: var(--amber); } .aprow > span.warn > i { background: var(--amber); }
+.aprow > span.bad { color: var(--red); font-weight: 700; } .aprow > span.bad > i { background: var(--red); }
 .tile.appliance .state, .tile.cover .state, .tile.vent .state { white-space: normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
 .tile.appliance.done .ico { background: var(--green); color:#fff; }
 .tile.appliance.done .state { color: var(--green); font-weight: 650; }
@@ -1341,8 +1353,94 @@ class VentTile extends GenericTile {
   }
 }
 
+// WLAN-Access-Point (z. B. UniFi): Geräte groß, dazu Zustand und Firmware auf einer Kachel.
+// entity ist der Zähl-Sensor (sensor.<ap>_clients). Zustand, Firmware, Laufzeit, CPU, Speicher und Tracker
+// findet die Karte über das Gerät in HA (Entitätsregister), sonst über die üblichen Namen. Einzeln überschreibbar.
+const AP_STATE_DE = {
+  connected: 'Verbunden', disconnected: 'Getrennt', upgrading: 'Update läuft', provisioning: 'Wird eingerichtet',
+  adopting: 'Wird übernommen', pending: 'Wartet', heartbeat_missed: 'Keine Rückmeldung', inform_error: 'Fehler',
+  isolated: 'Isoliert', adoption_failed: 'Übernahme fehlgeschlagen', firmware_mismatch: 'Firmware passt nicht', deleting: 'Wird entfernt',
+};
+const AP_BAD = ['disconnected', 'heartbeat_missed', 'inform_error', 'isolated', 'adoption_failed'];
+const AP_BUSY = ['upgrading', 'provisioning', 'adopting', 'pending', 'firmware_mismatch', 'deleting'];
+const apKeys = (H, it) => {
+  const states = (H && H.states) || {}; const reg = (H && H.entities) || {};
+  const clients = it.entity || (it.device ? `sensor.${String(it.device).toLowerCase()}_clients` : null);
+  const base = clients ? clients.replace(/^sensor\./, '').replace(/_clients$/, '') : '';
+  const dev = clients && reg[clients] && reg[clients].device_id;
+  const sib = dev ? Object.keys(reg).filter((e) => e !== clients && reg[e].device_id === dev) : [];
+  const pick = (own, test, names) => own || sib.find((e) => test(e, reg[e], states[e])) || names.find((n) => states[n]) || null;
+  const tk = (k) => (e, r) => r.translation_key === k;
+  return {
+    clients,
+    state: pick(it.state, tk('device_state'), [`sensor.${base}_zustand`, `sensor.${base}_state`]),
+    firmware: pick(it.firmware, (e) => e.startsWith('update.'), [`update.${base}_firmware`]),
+    uptime: pick(it.uptime, (e, r, s) => e.startsWith('sensor.') && s && ['uptime', 'timestamp'].includes(s.attributes.device_class), [`sensor.${base}_betriebszeit`, `sensor.${base}_uptime`]),
+    cpu: pick(it.cpu, tk('device_cpu_utilization'), [`sensor.${base}_cpu_auslastung`, `sensor.${base}_cpu_utilization`]),
+    memory: pick(it.memory, tk('device_memory_utilization'), [`sensor.${base}_speicherauslastung`, `sensor.${base}_memory_utilization`]),
+    tracker: pick(it.tracker, (e) => e.startsWith('device_tracker.'), [`device_tracker.${base}`]),
+  };
+};
+// Zustand des AP als Text und Stufe (good, warn, bad)
+const apStateInfo = (H, s) => {
+  if (!s) return null;
+  if (!ok(s)) return { text: STATE_DE[s.state] || 'Nicht erreichbar', tone: 'bad', raw: s.state };
+  const raw = String(s.state).toLowerCase();
+  let text = AP_STATE_DE[raw];
+  if (!text && H.formatEntityState) { try { text = H.formatEntityState(s); } catch { /* weiter */ } }
+  return { text: text || s.state, tone: AP_BAD.includes(raw) ? 'bad' : AP_BUSY.includes(raw) ? 'warn' : raw === 'connected' ? 'good' : '', raw };
+};
+// Firmware als Text: aktuell, Update verfügbar oder Update läuft
+const apFirmwareInfo = (s, long) => {
+  if (!s || !ok(s)) return null;
+  const a = s.attributes;
+  const short = (v) => (v && !long ? String(v).split('.').slice(0, 3).join('.') : v);
+  if (a.in_progress) return { text: 'Firmware-Update läuft', tone: 'warn' };
+  if (s.state === 'on') return { text: a.latest_version ? `Update auf ${short(a.latest_version)}` : 'Update verfügbar', tone: 'warn' };
+  return { text: a.installed_version ? `Firmware ${short(a.installed_version)} aktuell` : 'Firmware aktuell', tone: 'good' };
+};
+
+class ApTile extends GenericTile {
+  constructor(card, item) {
+    super(card, item);
+    this.el.classList.add('ap', 'w2');
+    this.big = mk('div', 'vbig'); this.bigV = mk('b'); this.bigS = mk('span'); this.big.append(this.bigV, this.bigS);
+    this.el.insertBefore(this.big, this.nm);
+    this.st.classList.add('aprow');
+  }
+  tap() { this.card.apSheet(this.item); }
+  update() {
+    this.k = apKeys(this.hass, this.item);
+    this.id = this.k.clients;
+    const st = [this.k.clients, this.k.state, this.k.firmware].map((e) => (e ? this.hass.states[e] : null));
+    if (this.lastSt && st.every((x, i) => x === this.lastSt[i])) return;
+    this.lastSt = st; this.last = st[0];
+    this.render(st[0]);
+  }
+  render(s) {
+    const H = this.hass; const k = this.k || apKeys(H, this.item);
+    if (this.item.icon) this.icon(this.ico, s); else { this.item.icon = 'mdi:access-point'; this.icon(this.ico, s); delete this.item.icon; }
+    this.nm.textContent = this.name(s);
+    const n = num(s);
+    this.bigV.textContent = n != null ? fmtNum(n, 0) : '–';
+    this.bigS.textContent = n === 1 ? 'Gerät' : 'Geräte';
+    const sState = k.state ? H.states[k.state] : null;
+    const si = apStateInfo(H, sState);
+    const fi = apFirmwareInfo(k.firmware ? H.states[k.firmware] : null);
+    this.st.innerHTML = '';
+    const part = (info, extra) => { if (!info) return; const x = mk('span', info.tone || null); x.append(mk('i'), extra ? `${info.text} ${extra}` : info.text); this.st.appendChild(x); };
+    part(si, si && si.tone === 'bad' && sState ? `seit ${this.card.when(new Date(sState.last_changed))}` : '');
+    part(fi);
+    const down = !!(si && si.tone === 'bad');
+    this.el.classList.toggle('alert', down);
+    this.el.classList.toggle('on', !down && !!(si && si.tone === 'good'));
+    this.el.classList.toggle('na', !ok(s) && !down);
+  }
+}
+
 const TILE_FOR = (item) => {
   const it = typeof item === 'string' ? { entity: item } : item;
+  if (it.type === 'ap') return ApTile;
   if (it.type === 'rollo') return RolloTile;
   if (it.type === 'card') return CardHost;
   if (it.type === 'appliance') return ApplianceTile;
@@ -1554,6 +1652,7 @@ class GlasDashboardCard extends HTMLElement {
     if (d === 'climate') return this.climateSheet(entityId, item && item.name);
     if (item && item.type === 'appliance' && (item.energy || item.power)) return this.applianceSheet(item);
     if (item && item.type === 'vent') return this.ventSheet(item);
+    if (item && item.type === 'ap') return this.apSheet(item);
     return this.entitySheet(entityId, item || {});
   }
   haMoreInfo(entityId) {
@@ -2043,7 +2142,7 @@ class GlasDashboardCard extends HTMLElement {
     const work = JSON.parse(JSON.stringify(it));
     const s = work.entity && this._hass.states[work.entity];
     const d = this.dialog(work.name || (s && s.attributes.friendly_name) || work.entity || work.type || 'Kachel', 'mdi:pencil');
-    const special = work.type && work.type !== 'appliance';
+    const special = work.type && !['appliance', 'ap'].includes(work.type);
     if (!special) d.body.appendChild(this.field('Entität', this.entField(work.entity, (v) => { work.entity = v; json.value = JSON.stringify(work, null, 2); })));
     const name = this.input(work.name, s ? s.attributes.friendly_name : 'Name');
     name.addEventListener('input', () => { work.name = name.value || undefined; json.value = JSON.stringify(work, null, 2); });
@@ -2086,6 +2185,7 @@ class GlasDashboardCard extends HTMLElement {
       rollo: 'Rollo aus drei Skripten (auf / halb / zu)',
       appliance: 'Haushaltsgerät (läuft seit …, Verbrauch)',
       waste: 'Müll (Tonnen mit Tagen bis zur Abholung)',
+      ap: 'WLAN-Access-Point (Geräte, Zustand, Firmware)',
       card: 'Andere Lovelace-Karte (JSON)',
     };
     for (const [k, v] of Object.entries(TPL)) { const o = mk('option', null, v); o.value = k; tpl.appendChild(o); }
@@ -2096,6 +2196,7 @@ class GlasDashboardCard extends HTMLElement {
       rollo: { type: 'rollo', name: 'Rollo', up: 'script.…', half: 'script.…', down: 'script.…' },
       appliance: { type: 'appliance', entity: 'input_boolean.…', name: 'Gerät', icon: 'mdi:washing-machine', power: 'sensor.…_power', energy: 'sensor.…_energy' },
       waste: { type: 'waste', name: 'Müll', show_days: 1, entities: [{ entity: 'sensor.…', name: 'Restmüll' }] },
+      ap: { type: 'ap', entity: 'sensor.…_clients', name: 'Access Point' },
       card: { type: 'card', card: { type: 'entities', entities: [] } },
     };
     let json = null;
@@ -3713,41 +3814,99 @@ class GlasDashboardCard extends HTMLElement {
 
   clientsSheet(it, countId) {
     const f = it.clients === true ? {} : it.clients;
-    const apNames = (this.config.network && this.config.network.ap_names) || {};
     const s0 = this._hass.states[countId];
     const dlg = this.dialog(it.name || nameOf(s0, countId), it.icon || 'mdi:wifi');
-    const render = () => {
-      dlg.body.innerHTML = '';
-      const list = this.wifiClients(f);
-      const total = num(this._hass.states[countId]);
-      const box = mk('div', 'sh-runs');
-      if (!list.length) box.appendChild(mk('div', 'quiet', 'Keine Geräte mit Namen gefunden.'));
-      for (const x of list) {
-        const a = x.a;
-        const r = mk('div', 'sh-run'); r.style.cursor = 'pointer';
-        const name = x.name;
-        const ap = a.ap_mac && (apNames[String(a.ap_mac).toLowerCase()] || apNames[a.ap_mac]);
-        const parts = [
-          a.host_name && a.host_name !== name ? a.host_name : null,
-          a.ip, x.guessed ? a.mac : null, BAND[a.radio] || null,
-          f.ssid ? null : a.essid,
-          f.ap ? null : ap,
-          a.is_guest ? 'Gast' : null,
-          `seit ${this.when(new Date(x.s.last_changed))}`,
-        ].filter(Boolean);
-        r.append(mk('b', null, name), mk('span', null, parts.join(' · ')));
-        r.addEventListener('click', () => this.moreInfo(x.id));
-        box.appendChild(r);
-      }
-      const head = mk('div', 'dsec', total !== null && total !== list.length ? `${list.length} von ${total} Geräten mit Namen` : `${list.length} Geräte`);
-      dlg.body.append(head, box);
-      if (total !== null && total > list.length) {
-        dlg.body.appendChild(mk('div', 'quiet', `${total - list.length} weitere ohne Tracker in Home Assistant (neue Geräte legt UniFi abgeschaltet an).`));
-      }
-    };
-    render();
+    dlg.body.innerHTML = '';
+    this.clientList(dlg.body, f, countId);
     dlg.btn('Verlauf', '', () => this.entitySheet(countId, it));
     dlg.btn('Schließen', '', () => dlg.close());
+  }
+
+  // Fenster eines Access Points: Zustand, Firmware, Laufzeit, CPU, Speicher, IP und die verbundenen Geräte
+  apSheet(it) {
+    const H = this._hass; const k = apKeys(H, it);
+    const g = (e) => (e ? this._hass.states[e] : null);
+    const tr = g(k.tracker);
+    const mac = String(it.mac || (tr && tr.attributes.mac) || '').toLowerCase();
+    const dlg = this.dialog(it.name || nameOf(g(k.clients), k.clients), it.icon || 'mdi:access-point');
+    const stats = mk('div', 'estats'); const stats2 = mk('div', 'estats');
+    const stat = (parent, lab, icon, id) => {
+      const x = mk('div', 'estat'); const kk = mk('div', 'k'); const ki = mk('ha-icon'); ki.setAttribute('icon', icon); kk.append(ki, lab);
+      const v = mk('div', 'v', '–'); const sub = mk('div', 's'); x.append(kk, v, sub); parent.appendChild(x);
+      if (id) x.addEventListener('click', () => this.entitySheet(id, {})); else x.style.cursor = 'default';
+      return { el: x, v, s: sub };
+    };
+    const sCount = stat(stats, 'Geräte', 'mdi:devices', k.clients);
+    const sState = stat(stats, 'Zustand', 'mdi:access-point-check', k.state);
+    const sFw = stat(stats, 'Firmware', 'mdi:package-up', k.firmware);
+    const sUp = stat(stats, 'Laufzeit', 'mdi:timer-outline', k.uptime);
+    const sCpu = stat(stats2, 'CPU', 'mdi:cpu-64-bit', k.cpu);
+    const sMem = stat(stats2, 'Speicher', 'mdi:memory', k.memory);
+    const sIp = stat(stats2, 'Adresse', 'mdi:ip-network-outline', null);
+    const list = mk('div');
+    dlg.body.append(stats, stats2, list);
+    const pct = (e) => { const n = num(g(e)); return n == null ? '–' : `${fmtNum(n, 0)} %`; };
+    const tone = (el, t) => { el.style.color = t === 'bad' ? 'var(--red)' : t === 'warn' ? 'var(--amber)' : ''; };
+    const live = () => {
+      const n = num(g(k.clients));
+      sCount.v.textContent = n == null ? '–' : fmtNum(n, 0);
+      const st = g(k.state); const si = apStateInfo(this._hass, st);
+      sState.v.textContent = si ? si.text : '–'; tone(sState.v, si && si.tone);
+      sState.s.textContent = st ? `seit ${this.when(new Date(st.last_changed))}` : '';
+      const fw = g(k.firmware);
+      if (fw && ok(fw)) {
+        const a = fw.attributes; const fi = apFirmwareInfo(fw, true);
+        sFw.v.textContent = a.installed_version || '–';
+        sFw.s.textContent = fi.tone === 'good' ? 'aktuell' : fi.text; tone(sFw.s, fi.tone);
+      }
+      const up = g(k.uptime); const boot = up && ok(up) ? new Date(up.state) : null;
+      if (boot && !isNaN(boot)) {
+        const m = Math.max(0, Math.round((Date.now() - boot.getTime()) / 60000));
+        sUp.v.textContent = m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} Tage`;
+        sUp.s.textContent = `seit ${boot.toLocaleDateString(LOCALE, { day: 'numeric', month: 'numeric', year: 'numeric' })}`;
+      }
+      sCpu.v.textContent = pct(k.cpu); sMem.v.textContent = pct(k.memory);
+      const t = g(k.tracker);
+      sIp.v.textContent = (t && t.attributes.ip) || '–'; sIp.s.textContent = mac;
+      sIp.v.style.fontSize = '18px';
+    };
+    live();
+    if (this.sheet) this.sheet.update = live;
+    if (mac) this.clientList(list, { ap: mac }, k.clients);
+    else list.appendChild(mk('div', 'quiet', 'Ohne MAC-Adresse des Access Points (mac oder Tracker) kann die Karte die Geräte nicht zuordnen.'));
+    dlg.btn('Verlauf', '', () => this.entitySheet(k.clients, it));
+    dlg.btn('Schließen', '', () => dlg.close());
+  }
+
+  // Liste der verbundenen WLAN-Geräte (für clientsSheet und apSheet)
+  clientList(parent, f, countId) {
+    const apNames = (this.config.network && this.config.network.ap_names) || {};
+    const list = this.wifiClients(f);
+    const total = num(this._hass.states[countId]);
+    const box = mk('div', 'sh-runs');
+    if (!list.length) box.appendChild(mk('div', 'quiet', 'Keine Geräte mit Namen gefunden.'));
+    for (const x of list) {
+      const a = x.a;
+      const r = mk('div', 'sh-run'); r.style.cursor = 'pointer';
+      const name = x.name;
+      const ap = a.ap_mac && (apNames[String(a.ap_mac).toLowerCase()] || apNames[a.ap_mac]);
+      const parts = [
+        a.host_name && a.host_name !== name ? a.host_name : null,
+        a.ip, x.guessed ? a.mac : null, BAND[a.radio] || null,
+        f.ssid ? null : a.essid,
+        f.ap ? null : ap,
+        a.is_guest ? 'Gast' : null,
+        `seit ${this.when(new Date(x.s.last_changed))}`,
+      ].filter(Boolean);
+      r.append(mk('b', null, name), mk('span', null, parts.join(' · ')));
+      r.addEventListener('click', () => this.moreInfo(x.id));
+      box.appendChild(r);
+    }
+    const head = mk('div', 'dsec', total !== null && total !== list.length ? `${list.length} von ${total} Geräten mit Namen` : `${list.length} Geräte`);
+    parent.append(head, box);
+    if (total !== null && total > list.length) {
+      parent.appendChild(mk('div', 'quiet', `${total - list.length} weitere ohne Tracker in Home Assistant (neue Geräte legt UniFi abgeschaltet an).`));
+    }
   }
 
   maintSheet() {
