@@ -188,6 +188,7 @@ Ein Eintrag in `items` ist eine Entitäts-ID oder ein Objekt mit diesen Schlüss
 | --- | --- |
 | `entity` | Entität, die Kachelart ergibt sich aus der Domäne |
 | `name`, `icon` | eigener Name und eigenes Symbol |
+| `image` | Bild statt Symbol, z. B. ein Senderlogo: `/local/radio/sender.png`. Es erscheint auf einem weißen, abgerundeten Feld in Symbolhöhe. Antippen schaltet wie beim Symbol. |
 | `size` | `1`, `2` oder `full` (Breite in Spalten) |
 | `ambient: true` | Dauerlicht (z. B. Uhr, Deko). Zählt nicht als „Licht an“ und wird von „alle aus“ und vom Raumknopf nicht geschaltet |
 | `device_class` | Geräteklasse überschreiben, z. B. `smoke` für einen Melder ohne Klasse |

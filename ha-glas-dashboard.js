@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.10.0';
+const VERSION = '2.11.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -208,6 +208,10 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .tile .top { display:flex; align-items:flex-start; justify-content:space-between; gap: 8px; }
 .ico { width: 52px; height: 52px; border-radius: 50%; display:grid; place-items:center; background: var(--well); color: var(--fg2); flex: 0 0 auto; transition: background .3s, color .3s, box-shadow .3s; }
 .ico ha-icon, .ico ha-state-icon { --mdc-icon-size: 26px; }
+.ico.logo { width: auto; min-width: 52px; max-width: 124px; padding: 6px 9px; border-radius: 15px; background: #fff; box-shadow: 0 4px 14px -6px rgba(0,0,0,.45); }
+.ico.logo img { display: block; height: 40px; width: auto; max-width: 100%; object-fit: contain; pointer-events: none; }
+.tile.on .ico.logo { background: #fff; box-shadow: 0 0 0 3px var(--tint, var(--amber)), 0 0 22px -2px var(--glow, var(--amber-glow)); }
+.tile.alert .ico.logo { background: #fff; box-shadow: 0 0 0 3px var(--red); }
 .tile .val { font-size: 13px; font-weight: 600; color: var(--fg2); text-align:right; font-variant-numeric: tabular-nums; padding-top: 2px; }
 .tile .name { margin-top: auto; hyphens: auto; -webkit-hyphens: auto; font-size: 15px; font-weight: 650; line-height: 1.2; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
 .tile .state { font-size: 13px; color: var(--fg2); font-weight: 500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -257,7 +261,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .slider { position:relative; height: 34px; border-radius: 999px; background: var(--well); overflow:hidden; margin-top: 4px; touch-action: none; }
 .slider .fill { position:absolute; top:0; bottom:0; left:0; width: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--tint, var(--amber)) 70%, transparent), var(--tint, var(--amber))); border-radius: 999px; transition: width .25s; }
 .slider.drag .fill { transition: none; }
-.slider .lbl { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; align-items:center; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: var(--fg); pointer-events:none; font-variant-numeric: tabular-nums; }
+.slider .lbl { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; align-items:center; white-space: nowrap; padding: 0 12px; font-size: 12.5px; font-weight: 700; color: var(--fg); pointer-events:none; font-variant-numeric: tabular-nums; }
 .slider .lbl ha-icon { --mdc-icon-size: 16px; margin-right: 6px; }
 
 /* Knöpfe in Kacheln */
@@ -537,6 +541,10 @@ textarea.inp.code.big { height: 340px; }
   .tile { min-height: 96px; padding: 10px 11px; gap: 4px; }
   .ico { width: 46px; height: 46px; }
   .ico ha-icon, .ico ha-state-icon { --mdc-icon-size: 24px; }
+  .ico.logo { padding: 5px 8px; border-radius: 13px; }
+  .media .ctl { gap: 4px; }
+  .media .ctl .slider .lbl { padding: 0 8px; }
+  .ico.logo img { height: 36px; }
   .tile .name { font-size: 14px; }
   .tile .state { font-size: 12px; }
   .btns button { height: 42px; }
@@ -580,6 +588,15 @@ class Tile {
   s() { return this.hass && this.hass.states[this.id]; }
   name(s) { return this.item.name || nameOf(s, this.id); }
   icon(el, s) {
+    // Eigenes Bild (z. B. Senderlogo) statt Symbol
+    if (this.item.image) {
+      if (el._ic && el._ic.tagName !== 'IMG') { el._ic.remove(); el._ic = null; }
+      if (!el._ic) { el._ic = mk('img'); el._ic.alt = ''; el._ic.draggable = false; el.appendChild(el._ic); }
+      if (el._ic.getAttribute('src') !== this.item.image) el._ic.setAttribute('src', this.item.image);
+      el.classList.add('logo');
+      return;
+    }
+    el.classList.remove('logo');
     // Eigenes Symbol, sonst das zustandsabhängige Symbol von HA
     const own = this.item.icon || (domainOf(this.id) === 'light' && !(s && s.attributes.icon) ? (s && s.state === 'on' ? 'mdi:lightbulb' : 'mdi:lightbulb-outline') : null);
     if (own) {
@@ -587,6 +604,7 @@ class Tile {
       if (!el._ic) { el._ic = mk('ha-icon'); el.appendChild(el._ic); }
       el._ic.setAttribute('icon', own);
     } else {
+      if (el._ic && el._ic.tagName !== 'HA-STATE-ICON') { el._ic.remove(); el._ic = null; }
       if (!el._ic) { el._ic = document.createElement('ha-state-icon'); el.appendChild(el._ic); }
       el._ic.hass = this.hass; el._ic.stateObj = s;
     }
