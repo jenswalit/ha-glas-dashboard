@@ -6,7 +6,7 @@
  * Karte: "custom:glas-dashboard-card" in einer Panel-Ansicht. MIT-Lizenz.
  */
 
-const VERSION = '2.9.0';
+const VERSION = '2.10.0';
 
 // ---------------------------------------------------------------------------
 // Hilfen
@@ -206,7 +206,8 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
   transition: transform .35s cubic-bezier(.2,1.4,.4,1), box-shadow .3s, background .3s; touch-action: manipulation; }
 .tile:active { transform: scale(.975); }
 .tile .top { display:flex; align-items:flex-start; justify-content:space-between; gap: 8px; }
-.ico { width: 42px; height: 42px; border-radius: 50%; display:grid; place-items:center; background: var(--well); color: var(--fg2); flex: 0 0 auto; transition: background .3s, color .3s, box-shadow .3s; }
+.ico { width: 52px; height: 52px; border-radius: 50%; display:grid; place-items:center; background: var(--well); color: var(--fg2); flex: 0 0 auto; transition: background .3s, color .3s, box-shadow .3s; }
+.ico ha-icon, .ico ha-state-icon { --mdc-icon-size: 26px; }
 .tile .val { font-size: 13px; font-weight: 600; color: var(--fg2); text-align:right; font-variant-numeric: tabular-nums; padding-top: 2px; }
 .tile .name { margin-top: auto; hyphens: auto; -webkit-hyphens: auto; font-size: 15px; font-weight: 650; line-height: 1.2; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; }
 .tile .state { font-size: 13px; color: var(--fg2); font-weight: 500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -261,10 +262,10 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 
 /* Knöpfe in Kacheln */
 .btns { display:flex; gap: 8px; margin-top: 4px; }
-.btns button { flex: 1; height: 38px; border-radius: 14px; background: var(--well); display:grid; place-items:center; font-size: 13px; font-weight: 650; transition: transform .2s, background .2s; }
+.btns button { flex: 1; height: 46px; border-radius: 14px; background: var(--well); display:grid; place-items:center; font-size: 13px; font-weight: 650; transition: transform .2s, background .2s; }
 .btns button:active { transform: scale(.93); background: var(--glass-strong); }
 .btns button.act { background: var(--tint, var(--amber)); color:#fff; }
-.btns ha-icon { --mdc-icon-size: 20px; }
+.btns ha-icon { --mdc-icon-size: 22px; }
 
 /* Klima */
 .tile.climate { min-height: 150px; }
@@ -272,9 +273,9 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .climate .cur { font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .climate .cur small { font-size: 16px; font-weight: 600; color: var(--fg2); }
 .climate .set { display:flex; align-items:center; gap: 6px; }
-.climate .set button { width: 36px; height: 36px; border-radius: 50%; background: var(--well); display:grid; place-items:center; }
+.climate .set button { width: 46px; height: 46px; border-radius: 50%; background: var(--well); display:grid; place-items:center; }
 .climate .set button:active { transform: scale(.9); }
-.climate .set .t { min-width: 52px; text-align:center; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.climate .set .t { min-width: 46px; text-align:center; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
 .tile.climate.heating { --tint: var(--heat); --glow: rgba(255,122,61,.5); }
 .tile.climate.cooling { --tint: var(--cool); --glow: rgba(63,166,255,.5); }
 
@@ -289,8 +290,8 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .media .title { font-weight: 700; font-size: 15.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .media .artist { color: var(--fg2); font-size: 13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .media .ctl { position:relative; display:flex; align-items:center; gap: 6px; margin-top: auto; }
-.media .ctl button { width: 40px; height: 40px; border-radius: 50%; display:grid; place-items:center; background: var(--well); }
-.media .ctl button.main { width: 46px; height: 46px; background: var(--fg); color: var(--bg0); }
+.media .ctl button { width: 46px; height: 46px; border-radius: 50%; display:grid; place-items:center; background: var(--well); }
+.media .ctl button.main { width: 54px; height: 54px; background: var(--fg); color: var(--bg0); }
 .media .ctl .slider { flex:1; margin: 0 0 0 4px; height: 30px; --tint: var(--violet); }
 .tile.media.on { --tint: var(--violet); --glow: rgba(138,98,255,.45); }
 
@@ -326,7 +327,7 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .cap .ct { min-width: 0; padding-right: 4px; }
 .cap .t1 { font-size: 14px; font-weight: 700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width: 260px; }
 .cap .t2 { font-size: 12.5px; color: var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width: 260px; }
-.cap .cb { width: 36px; height: 36px; border-radius: 50%; display:grid; place-items:center; background: var(--well); flex: 0 0 auto; }
+.cap .cb { width: 42px; height: 42px; border-radius: 50%; display:grid; place-items:center; background: var(--well); flex: 0 0 auto; }
 .cap .cb ha-icon { --mdc-icon-size: 18px; }
 .cap.alarm { --tone: var(--red); animation: rise .6s backwards, pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: var(--shadow), 0 0 0 6px rgba(229,72,77,.25); } }
@@ -368,15 +369,15 @@ nav .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; 
 .floor-t { grid-column: 1 / -1; margin: 8px 6px 0; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--fg3); }
 .room { padding: 14px; min-height: 108px; display:flex; flex-direction:column; gap: 8px; cursor:pointer; }
 .room .rt { display:flex; align-items:center; gap: 10px; }
-.room .rt .ico { width: 38px; height: 38px; }
+.room .rt .ico { width: 46px; height: 46px; }
 .room .rn { font-weight: 700; font-size: 15.5px; }
 .room .rs { color: var(--fg2); font-size: 13px; display:flex; gap: 10px; flex-wrap:wrap; margin-top:auto; font-variant-numeric: tabular-nums; }
 .room .rs span { display:inline-flex; align-items:center; gap: 3px; }
 .room .rs ha-icon { --mdc-icon-size: 15px; }
 .room.lit .rt .ico { background: var(--amber); color: #fff; box-shadow: 0 0 20px -4px var(--amber-glow); }
 .room.alert .rt .ico { background: var(--red); color: #fff; }
-.room .lbtn { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; display:grid; place-items:center; background: var(--well); }
-.room .lbtn ha-icon { --mdc-icon-size: 18px; }
+.room .lbtn { margin-left: auto; width: 46px; height: 46px; border-radius: 50%; display:grid; place-items:center; background: var(--well); }
+.room .lbtn ha-icon { --mdc-icon-size: 22px; }
 
 .cardhost { padding: 8px; overflow:hidden;
   --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none;
@@ -527,18 +528,18 @@ textarea.inp.code.big { height: 340px; }
   .now-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; gap: 8px; padding-bottom: 2px; }
   .now-row::-webkit-scrollbar { display: none; }
   .cap { min-height: 44px; flex: 0 0 auto; padding: 5px 6px 5px 7px; }
-  .cap .ci, .cap .cb { width: 32px; height: 32px; }
+  .cap .ci, .cap .cb { width: 38px; height: 38px; }
   .cap .t1 { font-size: 13px; } .cap .t2 { font-size: 11.5px; }
   .section { margin-bottom: 12px; }
   .sec-head { margin-bottom: 6px; }
   .sec-head h2 { font-size: 16px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
   .tile { min-height: 96px; padding: 10px 11px; gap: 4px; }
-  .ico { width: 34px; height: 34px; }
-  .ico ha-icon, .ico ha-state-icon { --mdc-icon-size: 19px; }
+  .ico { width: 46px; height: 46px; }
+  .ico ha-icon, .ico ha-state-icon { --mdc-icon-size: 24px; }
   .tile .name { font-size: 14px; }
   .tile .state { font-size: 12px; }
-  .btns button { height: 32px; }
+  .btns button { height: 42px; }
   .tile.waste .top { display: none; }
   .wrow { font-size: 13px; }
   .wrows { gap: 3px; }
@@ -987,7 +988,7 @@ class MediaTile extends Tile {
     txt.append(this.title, this.artist);
     this.pwr = mk('button', 'roundbtn noprop');
     const pi = mk('ha-icon'); pi.setAttribute('icon', 'mdi:power'); this.pwr.appendChild(pi);
-    this.pwr.style.cssText = 'width:38px;height:38px;background:var(--well)';
+    this.pwr.style.cssText = 'width:46px;height:46px;background:var(--well)';
     row.append(this.cover, txt, this.pwr);
     const ctl = mk('div', 'ctl noprop');
     this.ctl = ctl;
